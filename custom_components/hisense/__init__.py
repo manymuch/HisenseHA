@@ -51,7 +51,8 @@ async def _async_restore_room_controller_names(
     for device in devices:
         device_id = device["device_id"]
         if device_id in pending and "nickname" not in device:
-            info = devices_by_home.get(device.get("home_id"), {}).get(device_id, {})
+            cloud_device_id = device.get("cloud_device_id") or device_id
+            info = devices_by_home.get(device.get("home_id"), {}).get(cloud_device_id, {})
             if "nickname" in info:
                 device = {
                     **device,
@@ -107,6 +108,7 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: config_entries.Conf
 
     for device_info in entry.data["devices"]:
         device_id = device_info["device_id"]
+        cloud_device_id = device_info.get("cloud_device_id")
         wifi_id = device_info["wifi_id"]
         refresh_token = device_info["refresh_token"]
         access_token = device_info.get("access_token")
@@ -135,6 +137,7 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: config_entries.Conf
             client = HiSenseWasher(
                 wifi_id=wifi_id,
                 device_id=device_id,
+                cloud_device_id=cloud_device_id,
                 refresh_token=refresh_token,
                 session=session,
                 device_name=friendly_name,
@@ -152,6 +155,7 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: config_entries.Conf
             client = HiSenseDryer(
                 wifi_id=wifi_id,
                 device_id=device_id,
+                cloud_device_id=cloud_device_id,
                 refresh_token=refresh_token,
                 session=session,
                 device_name=friendly_name,
@@ -169,6 +173,7 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: config_entries.Conf
             client = HiSenseFridge(
                 wifi_id=wifi_id,
                 device_id=device_id,
+                cloud_device_id=cloud_device_id,
                 refresh_token=refresh_token,
                 session=session,
                 device_name=friendly_name,
@@ -190,6 +195,7 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: config_entries.Conf
             client = client_class(
                 wifi_id=wifi_id,
                 device_id=device_id,
+                cloud_device_id=cloud_device_id,
                 refresh_token=refresh_token,
                 session=session,
                 device_name=friendly_name,

@@ -586,6 +586,7 @@ class _HiSenseDevice:
         entity_name="",
         *,
         home_id="",
+        cloud_device_id=None,
         access_token=None,
         customer_id="",
         partner_id="1001",
@@ -596,6 +597,7 @@ class _HiSenseDevice:
     ):
         self.wifi_id = wifi_id
         self.device_id = device_id
+        self.cloud_device_id = cloud_device_id or device_id
         self.home_id = str(home_id or "")
         self.refresh_token = refresh_token
         self.access_token = access_token
@@ -678,7 +680,7 @@ class _HiSenseDevice:
                 result = await self._post(
                     self.session, request_token, self.customer_id,
                     "/4.0/iot/devices/execute", [action], execute=True,
-                    device_id=self.device_id, partner_id=self.partner_id,
+                    device_id=self.cloud_device_id, partner_id=self.partner_id,
                     source_name=source_name,
                 )
             except Exception:
@@ -707,7 +709,7 @@ class _HiSenseDevice:
         for attempt in range(2):
             request_token = self.access_token
             body = self._label_request_body(
-                request_token, self.device_id, self.partner_id,
+                request_token, self.cloud_device_id, self.partner_id,
                 label_key, label_value,
             )
             try:
@@ -810,7 +812,7 @@ class _HiSenseDevice:
             result = await self._post(
                 self.session, self.access_token, self.customer_id,
                 "/4.0/iot/devices/detail",
-                {"deviceId": str(self.device_id), "partnerId": str(self.partner_id)},
+                {"deviceId": str(self.cloud_device_id), "partnerId": str(self.partner_id)},
             )
         except Exception:
             _LOGGER.error("Hisense AIHome status request failed", exc_info=True)
@@ -927,7 +929,7 @@ class _HiSenseDevice:
 
         parameters = {
             "accessToken": self.access_token,
-            "deviceId": str(self.device_id),
+            "deviceId": str(self.cloud_device_id),
             "homeId": self.home_id,
             "partnerId": str(self.partner_id),
             "wifiId": str(self.wifi_id),
@@ -1160,7 +1162,7 @@ class HiSenseWasher(_HiSenseDevice):
             result = await self._post(
                 self.session, self.access_token, self.customer_id,
                 "/4.0/iot/devices/detail",
-                {"deviceId": str(self.device_id), "partnerId": str(self.partner_id)},
+                {"deviceId": str(self.cloud_device_id), "partnerId": str(self.partner_id)},
             )
         except Exception:
             _LOGGER.error("Hisense AIHome washer status request failed", exc_info=True)
@@ -1512,7 +1514,7 @@ class HiSenseFridge(_HiSenseDevice):
             result = await self._post(
                 self.session, self.access_token, self.customer_id,
                 "/4.0/iot/devices/detail",
-                {"deviceId": str(self.device_id), "partnerId": str(self.partner_id)},
+                {"deviceId": str(self.cloud_device_id), "partnerId": str(self.partner_id)},
             )
         except Exception:
             _LOGGER.error("Hisense AIHome fridge status request failed", exc_info=True)
@@ -1878,7 +1880,7 @@ class HiSenseWaterHeater(_HiSenseDevice):
         return True
 
     async def _send_remote_logic_command(self, command_id, value):
-        device_prefix, separator, device_suffix = self.device_id.rpartition(":")
+        device_prefix, separator, device_suffix = self.cloud_device_id.rpartition(":")
         wifi_id = self.wifi_id or device_prefix
         if not wifi_id or not await self.refresh():
             return False
@@ -1892,7 +1894,7 @@ class HiSenseWaterHeater(_HiSenseDevice):
         payload = {
             "cmdList": [{"cmdOrder": 1, "cmdId": command_id, "cmdParm": value}],
             "wifiId": wifi_id,
-            "deviceId": device_suffix if separator else self.device_id,
+            "deviceId": device_suffix if separator else self.cloud_device_id,
             "homeId": self.home_id, "cmdVersion": 1,
             "extendParm": "", "accessToken": self.access_token,
             "customerId": self.customer_id,

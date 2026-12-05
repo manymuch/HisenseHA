@@ -159,6 +159,53 @@ class HisenseConfigFlow(EuropeanFlow, config_entries.ConfigFlow, domain=DOMAIN):
         self._reauth_username = entry_data.get(CONF_USERNAME, "")
         return await self.async_step_reauth_confirm()
 
+    async def _async_match_reauth_devices(self, login, devices, tokens):
+        """Find all configured devices before updating the entry."""
+        access_token, refresh_token, customer_id = tokens
+        home_ids = {str(device["home_id"]) for device in devices if device.get("home_id")}
+        if any(not device.get("home_id") for device in devices):
+            homes = await login.get_home_select_options(access_token, customer_id)
+            if homes is None:
+                raise ValueError("AIHome home list failed")
+            home_ids.update(homes)
+
+        visible = {}
+        for home_id in sorted(home_ids):
+            found = await login.get_all_devices(access_token, home_id, refresh_token, customer_id)
+            if found is None:
+                raise ValueError("AIHome device list failed")
+            visible[home_id] = found
+
+        matched = []
+        for device in devices:
+            device_id = device.get("cloud_device_id") or device["device_id"]
+            candidate_ids = {device_id}
+            if ":" not in device_id and (wifi_id := device.get("wifi_id")):
+                candidate_ids.add(f"{wifi_id}:{device_id}")
+            known_home = device.get("home_id")
+            homes = (str(known_home),) if known_home else visible
+            matches = [
+                (home_id, candidate_id)
+                for home_id in homes
+                for candidate_id in candidate_ids
+                if candidate_id in visible[home_id]
+            ]
+            if len(matches) != 1:
+                return []
+            home_id, cloud_device_id = matches[0]
+            updated = {
+                **device,
+                "home_id": home_id,
+                "access_token": access_token,
+                "refresh_token": refresh_token,
+                "customer_id": customer_id,
+            }
+            if cloud_device_id != device["device_id"]:
+                # Keep the stored device_id stable for the HA device and entity registries.
+                updated["cloud_device_id"] = cloud_device_id
+            matched.append(updated)
+        return matched
+
     async def async_step_reauth_confirm(self, user_input=None):
         """Verify the account still contains the configured devices."""
         errors = {}
@@ -175,38 +222,17 @@ class HisenseConfigFlow(EuropeanFlow, config_entries.ConfigFlow, domain=DOMAIN):
                 if not tokens:
                     errors["base"] = "invalid_auth"
                 else:
-                    access_token, refresh_token, customer_id = tokens
                     entry = self._get_reauth_entry()
-                    expected = {device["device_id"] for device in entry.data["devices"]}
-                    home_ids = {
-                        device.get("home_id")
-                        for device in entry.data["devices"]
-                        if device.get("home_id")
-                    }
                     try:
-                        visible = set()
-                        for home_id in home_ids:
-                            devices = await login.get_all_devices(
-                                access_token, home_id, refresh_token, customer_id
-                            )
-                            if devices is None:
-                                raise ValueError("AIHome device list failed")
-                            visible.update(devices)
+                        updated_devices = await self._async_match_reauth_devices(
+                            login, entry.data["devices"], tokens
+                        )
                     except Exception:
                         errors["base"] = "cannot_connect"
                     else:
-                        if not home_ids or not expected.issubset(visible):
+                        if not updated_devices:
                             errors["base"] = "wrong_account"
                         else:
-                            updated_devices = [
-                                {
-                                    **device,
-                                    "access_token": access_token,
-                                    "refresh_token": refresh_token,
-                                    "customer_id": customer_id,
-                                }
-                                for device in entry.data["devices"]
-                            ]
                             return self.async_update_reload_and_abort(
                                 entry,
                                 data_updates={
