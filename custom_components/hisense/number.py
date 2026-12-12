@@ -6,7 +6,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN, climate_limits_signal
-from .entity import HisenseEntity
+from .entity import HisenseEntity, add_when_reported
+from .profiles import AC, HEAT_PUMP
 from .fridge_const import (
     FREEZE_SET_TEMP_MAX,
     FREEZE_SET_TEMP_MIN,
@@ -64,15 +65,20 @@ FRIDGE_TEMPERATURE_DESCRIPTIONS: tuple[NumberEntityDescription, ...] = (
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinators = hass.data[DOMAIN][config_entry.entry_id]
-    ac_coordinators = [
-        c for c in coordinators.values() if c.device_type == "空调"
-    ]
-    entities = [
-        HisenseClimateLimitNumber(coordinator, desc, desc.key == "climate_min_temp")
-        for coordinator in ac_coordinators
-        for desc in CLIMATE_LIMIT_DESCRIPTIONS
-    ]
-    async_add_entities(entities)
+    for coordinator in coordinators.values():
+        if coordinator.device_type == AC:
+            async_add_entities([
+                HisenseClimateLimitNumber(coordinator, desc, desc.key == "climate_min_temp")
+                for desc in CLIMATE_LIMIT_DESCRIPTIONS
+            ])
+        elif coordinator.device_type == HEAT_PUMP and coordinator.experimental:
+            for desc in CLIMATE_LIMIT_DESCRIPTIONS:
+                add_when_reported(
+                    coordinator, config_entry, async_add_entities,
+                    {"climate_supported": lambda c=coordinator, d=desc: HisenseClimateLimitNumber(
+                        c, d, d.key == "climate_min_temp"
+                    )},
+                )
 
     fridge_coordinators = [
         c for c in coordinators.values() if c.device_type == "冰箱"
@@ -154,5 +160,14 @@ class HisenseClimateLimitNumber(HisenseEntity, NumberEntity):
             self.client.climate_max_temp = v
             if self.client.climate_max_temp < self.client.climate_min_temp:
                 self.client.climate_min_temp = self.client.climate_max_temp
+        self.client.custom_limits = True
+        entry = self.coordinator.config_entry
+        limits = [self.client.climate_min_temp, self.client.climate_max_temp]
+        devices = [
+            {**device, "climate_limits": limits}
+            if device["device_id"] == self.client.device_id else device
+            for device in entry.data["devices"]
+        ]
+        self.hass.config_entries.async_update_entry(entry, data={**entry.data, "devices": devices})
         async_dispatcher_send(self.hass, climate_limits_signal(self.client.device_id))
         self.async_write_ha_state()

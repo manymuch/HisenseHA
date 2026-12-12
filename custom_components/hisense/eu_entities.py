@@ -1,6 +1,3 @@
-from homeassistant.components.button import ButtonEntity
-from homeassistant.const import EntityCategory
-
 from homeassistant.components.climate import ClimateEntity
 from homeassistant.components.climate.const import ClimateEntityFeature, HVACMode
 from homeassistant.components.switch import SwitchEntity
@@ -14,12 +11,15 @@ from .entity import HisenseEntity
 class EuropeanClimate(HisenseEntity, ClimateEntity):
     _attr_name = "Air conditioner"
     _attr_translation_key = "thermostat"
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = 16
     _attr_max_temp = 32
     _attr_target_temperature_step = 1
-    _attr_supported_features = (ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF |
-                                ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.FAN_MODE)
+    _attr_supported_features = (
+        ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.TURN_OFF
+        | ClimateEntityFeature.TARGET_TEMPERATURE
+        | ClimateEntityFeature.FAN_MODE
+    )
     _enable_turn_on_off_backwards_compatibility = False
     _attr_hvac_modes = [HVACMode.OFF] + [HVACMode(mode) for mode in MODES]
     _attr_fan_modes = list(FANS)
@@ -28,12 +28,19 @@ class EuropeanClimate(HisenseEntity, ClimateEntity):
         super().__init__(coordinator, "eu_climate", "eu_climate")
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self.status.get("indoor_temperature")
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.status.get("desired_temperature")
+
+    if hasattr(ClimateEntity, "native_temperature_unit"):
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
+        current_temperature = native_current_temperature
+        target_temperature = native_target_temperature
 
     @property
     def hvac_mode(self):
@@ -83,29 +90,14 @@ class EuropeanScreen(HisenseEntity, SwitchEntity):
     @property
     def available(self):
         prop = self.client.properties.get("t_backlight", {})
-        return super().available and prop.get("read_only") is False and prop.get("direction") == "input"
+        return (
+            super().available
+            and prop.get("read_only") is False
+            and prop.get("direction") == "input"
+        )
 
     async def async_turn_on(self, **kwargs):
         await self.coordinator.async_command("screen", True)
 
     async def async_turn_off(self, **kwargs):
         await self.coordinator.async_command("screen", False)
-
-
-class EuropeanRefresh(HisenseEntity, ButtonEntity):
-    _attr_translation_key = "force_update"
-    _attr_icon = "mdi:refresh"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "force_update_button", "force_update")
-
-    @property
-    def available(self) -> bool:
-        """Allow users to retry after a failed refresh."""
-        return True
-
-    async def async_press(self):
-        await self.coordinator.async_refresh()
-        if not self.coordinator.last_update_success:
-            raise HomeAssistantError("Failed to refresh European device status")

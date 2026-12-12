@@ -8,17 +8,38 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
 from .const import DOMAIN, ROOM_CONTROLLER_MODEL, ROOM_CONTROLLER_TYPE
-from .coordinator import HisenseDataUpdateCoordinator
-from .pyhisenseapi import (
-    HiSenseAC,
-    HiSenseDryer,
-    HiSenseFridge,
-    HiSenseRoomController,
-    HiSenseWasher,
-)
+from .profiles import HEAT_PUMP, HOOD, TV
 
 
-class HisenseEntity(CoordinatorEntity[HisenseDataUpdateCoordinator]):
+def add_when_reported(coordinator, entry, async_add_entities, factories):
+    """Create optional entities once, even if the first good read comes after setup."""
+    pending = dict(factories)
+
+    def unsubscribe():
+        nonlocal remove
+        if remove:
+            remove()
+            remove = None
+
+    def add_supported():
+        state = coordinator.data or {}
+        entities = []
+        for key in list(pending):
+            if state.get(key) is not None:
+                entities.append(pending.pop(key)())
+        if entities:
+            async_add_entities(entities)
+        if not pending:
+            unsubscribe()
+
+    remove = None
+    add_supported()
+    if pending:
+        remove = coordinator.async_add_listener(add_supported)
+        entry.async_on_unload(unsubscribe)
+
+
+class HisenseEntity(CoordinatorEntity):
     """Base entity with refrigerator-specific offline handling.
 
     Refrigerators retain cached values after cloud read failures and become
@@ -33,37 +54,35 @@ class HisenseEntity(CoordinatorEntity[HisenseDataUpdateCoordinator]):
 
     def __init__(
         self,
-        coordinator: HisenseDataUpdateCoordinator,
+        coordinator,
         unique_suffix: str,
         object_suffix: str,
         icon: str | None = None,
     ) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        
+
         device_id = coordinator.client.device_id
         slugified_device_id = slugify(device_id)
-        
+
         self._attr_unique_id = f"{unique_suffix}_{slugified_device_id}"
         self._attr_suggested_object_id = f"{object_suffix}_{slugified_device_id}"
-        
+
         if icon:
             self._attr_icon = icon
 
     @property
-    def client(
-        self,
-    ) -> HiSenseAC | HiSenseDryer | HiSenseFridge | HiSenseRoomController | HiSenseWasher:
+    def client(self):
         """Return the device API client."""
         return self.coordinator.client
 
     @property
     def available(self) -> bool:
         """Use the refrigerator online flag or standard coordinator availability."""
-        if self.coordinator.device_type != "冰箱":
-            return super().available
         if self._attr_available_offline:
             return True
+        if self.coordinator.device_type != "冰箱":
+            return super().available
         return self.status.get("online") is not False
 
     @property
@@ -76,10 +95,13 @@ class HisenseEntity(CoordinatorEntity[HisenseDataUpdateCoordinator]):
         """Return Home Assistant device registry info."""
         device_type = self.coordinator.device_type
         device_name = getattr(self.client, "device_name", "")
-        
+
         if device_type == ROOM_CONTROLLER_TYPE:
             translation_key = None
             name = device_name or ROOM_CONTROLLER_TYPE
+        elif device_type in (TV, HOOD, HEAT_PUMP):
+            translation_key = None
+            name = device_name or device_type
         elif device_type == "冰箱":
             translation_key = "hisense_fridge"
             name = device_name if device_name else "Hisense Fridge"
@@ -101,6 +123,8 @@ class HisenseEntity(CoordinatorEntity[HisenseDataUpdateCoordinator]):
             "name": name,
             "translation_key": translation_key,
             "manufacturer": "Hisense",
-            "model": ROOM_CONTROLLER_MODEL if device_type == ROOM_CONTROLLER_TYPE else device_name,
+            "model": ROOM_CONTROLLER_MODEL
+            if device_type == ROOM_CONTROLLER_TYPE
+            else getattr(self.client, "model", None) or device_name,
             "serial_number": self.client.device_id,
         }

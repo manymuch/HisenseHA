@@ -1,26 +1,40 @@
 """Home Assistant setup for the additional European backend."""
+
 import logging
 from datetime import timedelta
 
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .ayla_eu import AylaEU, AylaSplit, AylaAuthError, AylaError, PROFILE, profile_for
+from .ayla_eu import PROFILE, AylaAuthError, AylaError, AylaEU, AylaSplit, profile_for
 from .const import DOMAIN
+from .profiles import EU_POLL
 
 PLATFORMS = ["climate", "switch", "button"]
 _LOGGER = logging.getLogger(__name__)
-SCAN_INTERVAL = timedelta(minutes=5)
 _REAUTH_MESSAGE = "Sign in to HiSmart Life Europe again"
 
 
 class EuropeanCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, client):
         self.client = client
+        self._cancel_readback = None
+        entry.async_on_unload(self._cancel_verification)
         self.device_type = "空调"
+        key, default = EU_POLL
+        seconds = entry.options.get(key, default)
         super().__init__(
-            hass, _LOGGER, config_entry=entry, name="Hisense Europe", update_interval=SCAN_INTERVAL
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name="Hisense Europe",
+            update_interval=timedelta(seconds=seconds) if seconds else None,
         )
 
     async def _async_update_data(self):
@@ -31,6 +45,15 @@ class EuropeanCoordinator(DataUpdateCoordinator):
         except AylaError:
             raise UpdateFailed("European device state could not be read") from None
 
+    def _cancel_verification(self):
+        if self._cancel_readback:
+            self._cancel_readback()
+            self._cancel_readback = None
+
+    async def _verify(self, _now):
+        self._cancel_readback = None
+        await self.async_refresh()
+
     async def async_command(self, setting, value):
         try:
             await self.client.command(setting, value)
@@ -38,8 +61,12 @@ class EuropeanCoordinator(DataUpdateCoordinator):
             self.config_entry.async_start_reauth(self.hass)
             raise HomeAssistantError(_REAUTH_MESSAGE) from None
         except AylaError:
-            raise HomeAssistantError("European command failed; refresh state before retrying") from None
+            raise HomeAssistantError(
+                "European command failed; refresh state before retrying"
+            ) from None
         self.async_set_updated_data(self.client.get_status())
+        self._cancel_verification()
+        self._cancel_readback = async_call_later(self.hass, 10, self._verify)
 
 
 async def setup_entry(hass, entry):

@@ -2,75 +2,71 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN
-from .entity import HisenseEntity
+from .entity import HisenseEntity, add_when_reported
 from .fridge_const import WORK_MODE_STATUS_KEYS
+from .profiles import AC, HOOD
 
-import logging
-
-_LOGGER = logging.getLogger(__name__)
+# status key, stable entity suffix, translation key, icon, command
+_AC_SWITCHES = (
+    ("screen_on", "screen", "screen_panel", "mdi:clock-digital", "set_screen_switch"),
+    ("aux_heat", "aux_heat", "auxiliary_heat", "mdi:heating-coil", "set_heat_switch"),
+    ("fast_cool_heat", "fast_cool_heat", "fast_cool_heat", "mdi:fan-plus", "set_fast_cool_heat"),
+    ("nature_wind", "nature_wind", "nature_wind", "mdi:weather-windy", "set_nature_wind"),
+    ("prompt_sound", "prompt_sound", "prompt_sound", "mdi:volume-high", "set_prompt_sound"),
+)
+_EXPERIMENTAL_SWITCHES = {
+    AC: (
+        ("fresh_air", "fresh_air", "fresh_air", "mdi:air-filter", "set_fresh_air"),
+        (
+            "fresh_air_auto",
+            "fresh_air_auto",
+            "fresh_air_auto",
+            "mdi:fan-auto",
+            "set_fresh_air_auto",
+        ),
+        ("up_down_wind", "up_down_wind", "up_down_wind", "mdi:arrow-up-down", "set_up_down_wind"),
+    ),
+    HOOD: (
+        ("power_on", "hood_power", "hood_power", "mdi:power", "set_power"),
+        ("hood_light", "hood_light", "hood_light", "mdi:lightbulb", "set_light"),
+    ),
+}
 
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinators = hass.data[DOMAIN][config_entry.entry_id]
     if config_entry.data.get("region") == "EU":
         from .eu_entities import EuropeanScreen
+
         async_add_entities([EuropeanScreen(c) for c in coordinators.values()])
         return
-    ac_coordinators = [
-        c for c in coordinators.values() if c.device_type == "空调"
-    ]
-    entities = [AcScreenSwitch(coordinator) for coordinator in ac_coordinators]
-    async_add_entities(entities)
-    entities = [AuxHeatSwitch(coordinator) for coordinator in ac_coordinators]
-    async_add_entities(entities)
-    entities = [FastCoolHeatSwitch(coordinator) for coordinator in ac_coordinators]
-    async_add_entities(entities)
-    entities = [NatureWindSwitch(coordinator) for coordinator in ac_coordinators]
-    async_add_entities(entities)
-    entities = [PromptSoundSwitch(coordinator) for coordinator in ac_coordinators]
-    async_add_entities(entities)
+    for coordinator in coordinators.values():
+        switches = _AC_SWITCHES if coordinator.device_type == AC else ()
+        if coordinator.experimental:
+            switches += _EXPERIMENTAL_SWITCHES.get(coordinator.device_type, ())
+        add_when_reported(
+            coordinator,
+            config_entry,
+            async_add_entities,
+            {
+                spec[0]: lambda c=coordinator, item=spec: HisenseSwitch(c, *item)
+                for spec in switches
+            },
+        )
 
-    fridge_coordinators = [
-        c for c in coordinators.values() if c.device_type == "冰箱"
-    ]
-    for coordinator in fridge_coordinators:
-        _add_fridge_degerming_switch(coordinator, async_add_entities)
-        for mode, key in (
-            ("AI_ECO", "fridge_ai_eco"),
-            ("AI_CONTROL_TEMP", "fridge_ai_control_temp"),
-            ("QUIET", "fridge_quiet_mode"),
-        ):
-            _add_fridge_ai_switch(coordinator, async_add_entities, mode, key, config_entry)
-
-
-
-def _add_fridge_degerming_switch(coordinator, async_add_entities):
-    """Create the degerming switch only for models that report the flag.
-
-    ``dBDDegerming`` is ``None`` both for "not supported" and for "states not
-    read yet", so we need the alarm-support map (only produced by a full
-    parse) to tell them apart: without it we must wait, otherwise a fridge that
-    happens to be offline during HA startup would lose the switch until reload.
-    """
-    if coordinator.__dict__.get("_fridge_degerming_switch_added"):
-        return
-    status = coordinator.data or coordinator.client.get_status()
-    if status.get("degerming_active") is not None:
-        coordinator.__dict__["_fridge_degerming_switch_added"] = True
-        async_add_entities([HisenseFridgeDegermingSwitch(coordinator)])
-        return
-    if status.get("unsupported_alarms") is not None:
-        # 完整 states 读到了、但依然没有除菌位 → 本机没有这个功能。
-        return
-
-    remove_listener = None
-
-    def _on_update():
-        if remove_listener is not None:
-            remove_listener()
-        _add_fridge_degerming_switch(coordinator, async_add_entities)
-
-    remove_listener = coordinator.async_add_listener(_on_update)
+        if coordinator.device_type == "冰箱":
+            factories = {
+                WORK_MODE_STATUS_KEYS[mode]: lambda c=coordinator, m=mode, k=key: (
+                    HisenseFridgeModeSwitch(c, m, k)
+                )
+                for mode, key in (
+                    ("AI_ECO", "fridge_ai_eco"),
+                    ("AI_CONTROL_TEMP", "fridge_ai_control_temp"),
+                    ("QUIET", "fridge_quiet_mode"),
+                )
+            }
+            factories["degerming_active"] = lambda c=coordinator: HisenseFridgeDegermingSwitch(c)
+            add_when_reported(coordinator, config_entry, async_add_entities, factories)
 
 
 class HisenseFridgeDegermingSwitch(HisenseEntity, SwitchEntity):
@@ -115,34 +111,6 @@ class HisenseFridgeDegermingSwitch(HisenseEntity, SwitchEntity):
         raise HomeAssistantError("Failed to stop Hisense fridge degerming")
 
 
-def _add_fridge_ai_switch(
-    coordinator, async_add_entities, mode: str, key: str, config_entry
-):
-    """Create an independent fridge switch only when the model reports the bit.
-
-    Used for AI节能 / AI恒温 / 智能降噪.
-    """
-    sentinel = f"_fridge_{key}_added"
-    if coordinator.__dict__.get(sentinel):
-        return
-    status_key = WORK_MODE_STATUS_KEYS[mode]
-    remove_listener = None
-
-    def _on_update():
-        status = coordinator.data or coordinator.client.get_status()
-        if status.get(status_key) is None:
-            return
-        if remove_listener is not None:
-            remove_listener()
-        coordinator.__dict__[sentinel] = True
-        async_add_entities([HisenseFridgeModeSwitch(coordinator, mode, key)])
-
-    _on_update()
-    if not coordinator.__dict__.get(sentinel):
-        remove_listener = coordinator.async_add_listener(_on_update)
-        config_entry.async_on_unload(remove_listener)
-
-
 class HisenseFridgeModeSwitch(HisenseEntity, SwitchEntity):
     """冰箱独立开关：AI节能 / AI恒温 / 智能降噪。
 
@@ -182,123 +150,30 @@ class HisenseFridgeModeSwitch(HisenseEntity, SwitchEntity):
         raise HomeAssistantError(f"Failed to turn off Hisense fridge {self._mode}")
 
 
-class AcScreenSwitch(HisenseEntity, SwitchEntity):
-    _attr_translation_key = "screen_panel"
+class HisenseSwitch(HisenseEntity, SwitchEntity):
+    """An on/off control backed by a reported device property."""
 
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "screen", "screen")
-        self._attr_icon = "mdi:clock-digital"
-
-    @property
-    def is_on(self):
-        return self.status.get("screen_on")
-
-    async def async_turn_on(self):
-        _LOGGER.debug(f"Turning on screen for {self._attr_unique_id}")
-        if await self.client.set_screen_switch(True):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn on Hisense AC screen")
-
-    async def async_turn_off(self):
-        _LOGGER.debug(f"Turning off screen for {self._attr_unique_id}")
-        if await self.client.set_screen_switch(False):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn off Hisense AC screen")
-
-
-class AuxHeatSwitch(HisenseEntity, SwitchEntity):
-    _attr_translation_key = "auxiliary_heat"
-
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "aux_heat", "aux_heat")
-        self._attr_icon = "mdi:heating-coil"
+    def __init__(self, coordinator, key, suffix, translation, icon, command):
+        super().__init__(coordinator, suffix, suffix, icon)
+        self._attr_translation_key = translation
+        self._key = key
+        self._command = getattr(self.client, command)
 
     @property
     def is_on(self):
-        return self.status.get("aux_heat")
-
-    async def async_turn_on(self):
-        if await self.client.set_heat_switch(True):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn on Hisense AC auxiliary heat")
-
-    async def async_turn_off(self):
-        if await self.client.set_heat_switch(False):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn off Hisense AC auxiliary heat")
-
-
-class FastCoolHeatSwitch(HisenseEntity, SwitchEntity):
-    _attr_translation_key = "fast_cool_heat"
-
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "fast_cool_heat", "fast_cool_heat")
-        self._attr_icon = "mdi:fan-plus"
+        return self.status.get(self._key)
 
     @property
-    def is_on(self):
-        return self.status.get("fast_cool_heat")
+    def available(self):
+        return super().available and self.is_on is not None
 
-    async def async_turn_on(self):
-        if await self.client.set_fast_cool_heat(True):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn on Hisense AC fast cool/heat")
+    async def _set(self, enabled):
+        if not await self._command(enabled):
+            raise HomeAssistantError(f"Hisense could not set {self._key}")
+        self.coordinator.async_update_from_client()
 
-    async def async_turn_off(self):
-        if await self.client.set_fast_cool_heat(False):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn off Hisense AC fast cool/heat")
+    async def async_turn_on(self, **kwargs):
+        await self._set(True)
 
-
-class NatureWindSwitch(HisenseEntity, SwitchEntity):
-    _attr_translation_key = "nature_wind"
-
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "nature_wind", "nature_wind")
-        self._attr_icon = "mdi:weather-windy"
-
-    @property
-    def is_on(self):
-        return self.status.get("nature_wind")
-
-    async def async_turn_on(self):
-        if await self.client.set_nature_wind(True):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn on Hisense AC nature wind")
-
-    async def async_turn_off(self):
-        if await self.client.set_nature_wind(False):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn off Hisense AC nature wind")
-
-
-class PromptSoundSwitch(HisenseEntity, SwitchEntity):
-    _attr_translation_key = "prompt_sound"
-
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "prompt_sound", "prompt_sound")
-        self._attr_icon = "mdi:volume-high"
-
-    @property
-    def is_on(self):
-        return self.status.get("prompt_sound")
-
-    async def async_turn_on(self):
-        if await self.client.set_prompt_sound(True):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn on Hisense AC prompt sound")
-
-    async def async_turn_off(self):
-        if await self.client.set_prompt_sound(False):
-            self.coordinator.async_update_from_client()
-            return
-        raise HomeAssistantError("Failed to turn off Hisense AC prompt sound")
+    async def async_turn_off(self, **kwargs):
+        await self._set(False)

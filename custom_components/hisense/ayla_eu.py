@@ -70,6 +70,10 @@ def decode_state(properties):
         indoor = None
     mode = decode_bits(packed, "mode")
     fan = decode_bits(packed, "fan")
+    # Some Smart-1-110 units clear the fan field on later cloud reads.
+    # A zero without the enable bit is ambiguous, even after a manual speed.
+    if fan == 0 and not packed & 1:
+        fan = None
     power = properties.get("t_power", {}).get("value")
     if type(power) not in (bool, int) or power not in (0, 1):
         raise AylaError("Invalid power state")

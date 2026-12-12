@@ -3,20 +3,20 @@
     "step": {
       "user": {
         "title": "海信智能设备",
-        "description": "使用海信爱家的手机号和密码登录",
+        "description": "海信爱家请选择中国区，欧洲 HiSmart Life 请选择欧洲区。ConnectLife 账户使用其他服务。",
         "data": {
-          "username": "海信爱家登录用户手机号",
-          "password": "如果没有登录密码请先去海信爱家App里设置一个",
+          "username": "海信爱家手机号或 HiSmart Life 邮箱",
+          "password": "应用登录密码",
           "region": "云服务区域"
         }
       },
       "home": {
         "title": "海信智能设备",
-        "description": "选择家庭"
+        "description": "选择家庭。{unsupported}"
       },
       "device": {
         "title": "海信智能设备",
-        "description": "选择需要添加的设备（可多选）"
+        "description": "选择要添加的设备（可多选）。{unsupported}"
       },
       "reauth_confirm": {
         "title": "重新登录海信爱家",
@@ -109,6 +109,21 @@
       },
       "fridge_quiet_mode": {
         "name": "智能降噪"
+      },
+      "hood_power": {
+        "name": "电源"
+      },
+      "fresh_air": {
+        "name": "新风"
+      },
+      "fresh_air_auto": {
+        "name": "自动新风"
+      },
+      "up_down_wind": {
+        "name": "上下摆风"
+      },
+      "hood_light": {
+        "name": "照明"
       }
     },
     "button": {
@@ -150,6 +165,25 @@
           "母婴": "母婴",
           "冰鲜": "冰鲜",
           "零度": "零度"
+        }
+      },
+      "fresh_air_speed": {
+        "name": "新风风速",
+        "state": {
+          "auto": "自动",
+          "low": "低速",
+          "medium": "中速",
+          "high": "高速"
+        }
+      },
+      "hood_speed": {
+        "name": "风速",
+        "state": {
+          "off": "关闭",
+          "low": "低速",
+          "medium": "中速",
+          "high": "高速",
+          "boost": "爆炒"
         }
       }
     },
@@ -287,6 +321,66 @@
       },
       "fridge_data_updated": {
         "name": "上次数据更新时间"
+      },
+      "indoor_humidity": {
+        "name": "室内湿度"
+      },
+      "real_time_power": {
+        "name": "实时功率"
+      },
+      "compressor_frequency": {
+        "name": "压缩机频率"
+      },
+      "fresh_air_speed": {
+        "name": "新风风速",
+        "state": {
+          "0": "自动",
+          "1": "低速",
+          "2": "中速",
+          "3": "高速"
+        }
+      },
+      "hood_speed": {
+        "name": "风速",
+        "state": {
+          "0": "关闭",
+          "1": "低速",
+          "2": "中速",
+          "3": "高速",
+          "4": "爆炒"
+        }
+      },
+      "hvac_mode": {
+        "name": "运行模式"
+      },
+      "water_temperature": {
+        "name": "水温"
+      },
+      "water_target": {
+        "name": "设定水温"
+      },
+      "indoor_temperature": {
+        "name": "室内温度"
+      },
+      "desired_temperature": {
+        "name": "设定温度"
+      },
+      "outdoor_temperature": {
+        "name": "室外温度"
+      },
+      "dryer_phase": {
+        "name": "干衣阶段",
+        "state": {
+          "standby": "待机",
+          "reservation_wait": "预约等待",
+          "complete": "洗涤完成",
+          "drying": "烘干",
+          "air_dry": "风干",
+          "fresh_care": "晾护"
+        }
+      },
+      "fresh_air_mode": {
+        "name": "新风模式编号"
       }
     },
     "binary_sensor": {
@@ -367,6 +461,55 @@
       },
       "fridge_cleaner": {
         "name": "净味"
+      },
+      "power_on": {
+        "name": "电源"
+      },
+      "fresh_air": {
+        "name": "新风"
+      },
+      "fresh_air_auto": {
+        "name": "自动新风"
+      },
+      "up_down_wind": {
+        "name": "上下摆风"
+      },
+      "hood_light": {
+        "name": "照明"
+      }
+    },
+    "remote": {
+      "tv_remote": {
+        "name": "遥控器"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "设备更新",
+        "description": "随时可通过刷新按钮手动更新。较长的间隔可减少云端请求。实验性控制使用特定机型的命令，可能无法在您的设备上正常工作。",
+        "data": {
+          "ac_interval": "空调、热泵和室温线控器",
+          "laundry_interval": "洗衣机和干衣机",
+          "storage_interval": "冰箱和热水器",
+          "other_interval": "电视和油烟机",
+          "eu_interval": "欧洲空调",
+          "experimental_controls": "启用新风、摆风、电视、油烟机和热泵的实验性控制"
+        }
+      }
+    }
+  },
+  "selector": {
+    "poll_interval": {
+      "options": {
+        "0": "仅手动",
+        "30": "30 秒",
+        "60": "1 分钟",
+        "120": "2 分钟",
+        "300": "5 分钟",
+        "600": "10 分钟",
+        "900": "15 分钟"
       }
     }
   }

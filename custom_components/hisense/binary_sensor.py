@@ -29,16 +29,15 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
-from .entity import HisenseEntity
+from .entity import HisenseEntity, add_when_reported
 from .fridge_const import FRIDGE_ALARM_CODES
+from .profiles import AC, HEAT_PUMP, HOOD
 
 #: Canonical alarm key list (the shared dict's insertion order).
 ALARM_KEYS: tuple[str, ...] = tuple(FRIDGE_ALARM_CODES)
 
 WASHER_BINARY_SENSOR_DESCRIPTIONS = (
-    BinarySensorEntityDescription(
-        key="power_on", translation_key="washer_power", icon="mdi:power"
-    ),
+    BinarySensorEntityDescription(key="power_on", translation_key="washer_power", icon="mdi:power"),
     BinarySensorEntityDescription(
         key="gate_locked", translation_key="washer_gate_lock", icon="mdi:lock"
     ),
@@ -50,9 +49,7 @@ WASHER_BINARY_SENSOR_DESCRIPTIONS = (
 )
 
 DRYER_BINARY_SENSOR_DESCRIPTIONS = (
-    BinarySensorEntityDescription(
-        key="power_on", translation_key="dryer_power", icon="mdi:power"
-    ),
+    BinarySensorEntityDescription(key="power_on", translation_key="dryer_power", icon="mdi:power"),
     BinarySensorEntityDescription(
         key="gate_locked", translation_key="dryer_gate_lock", icon="mdi:lock"
     ),
@@ -113,32 +110,43 @@ def _fridge_alarm_description(code: str) -> BinarySensorEntityDescription:
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinators = hass.data[DOMAIN][config_entry.entry_id]
+    for c in coordinators.values():
+        keys = {
+            HEAT_PUMP: ("power_on",),
+            AC: ("fresh_air", "fresh_air_auto", "up_down_wind"),
+            HOOD: ("power_on", "hood_light"),
+        }.get(c.device_type, ())
+        add_when_reported(
+            c,
+            config_entry,
+            async_add_entities,
+            {
+                key: lambda coordinator=c, k=key: HisenseFlagSensor(
+                    coordinator, BinarySensorEntityDescription(key=k, translation_key=k)
+                )
+                for key in keys
+            },
+        )
     washer_coordinators = [
-        coordinator
-        for coordinator in coordinators.values()
-        if coordinator.device_type == "洗衣机"
+        coordinator for coordinator in coordinators.values() if coordinator.device_type == "洗衣机"
     ]
     async_add_entities(
-        HisenseWasherBinarySensor(coordinator, description)
+        HisenseFlagSensor(coordinator, description)
         for coordinator in washer_coordinators
         for description in WASHER_BINARY_SENSOR_DESCRIPTIONS
     )
 
     dryer_coordinators = [
-        coordinator
-        for coordinator in coordinators.values()
-        if coordinator.device_type == "干衣机"
+        coordinator for coordinator in coordinators.values() if coordinator.device_type == "干衣机"
     ]
     async_add_entities(
-        HisenseDryerBinarySensor(coordinator, description)
+        HisenseFlagSensor(coordinator, description)
         for coordinator in dryer_coordinators
         for description in DRYER_BINARY_SENSOR_DESCRIPTIONS
     )
 
     fridge_coordinators = [
-        coordinator
-        for coordinator in coordinators.values()
-        if coordinator.device_type == "冰箱"
+        coordinator for coordinator in coordinators.values() if coordinator.device_type == "冰箱"
     ]
     for coordinator in fridge_coordinators:
         _add_fridge_entities(coordinator, async_add_entities)
@@ -170,9 +178,7 @@ class HisenseFridgeFlagSensor(HisenseEntity, BinarySensorEntity):
     entity_description: BinarySensorEntityDescription
 
     def __init__(self, coordinator, description: BinarySensorEntityDescription):
-        super().__init__(
-            coordinator, description.key, description.key, description.icon
-        )
+        super().__init__(coordinator, description.key, description.key, description.icon)
         self.entity_description = description
         if description.entity_category is not None:
             self._attr_entity_category = description.entity_category
@@ -191,10 +197,7 @@ class HisenseFridgeFlagSensor(HisenseEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        if (
-            self.entity_description.key == "online"
-            and not self.coordinator.last_update_success
-        ):
+        if self.entity_description.key == "online" and not self.coordinator.last_update_success:
             # 只有连通性实体能凭"读不到云端"断言不可达；其余状态位保留上一次
             # 读到的值，与 sensor/number 的策略一致（数据有多旧看上次更新时间）。
             return None if self.coordinator.data is None else False
@@ -208,9 +211,7 @@ class HisenseFridgeAlarmSensor(HisenseEntity, BinarySensorEntity):
     entity_description: BinarySensorEntityDescription
 
     def __init__(self, coordinator, description: BinarySensorEntityDescription):
-        super().__init__(
-            coordinator, description.key, description.key, description.icon
-        )
+        super().__init__(coordinator, description.key, description.key, description.icon)
         self.entity_description = description
         # EntityDescription 上的分类需要显式落到实体属性，否则不会生效。
         if description.entity_category is not None:
@@ -304,19 +305,7 @@ class HisenseFridgeAlarmSensor(HisenseEntity, BinarySensorEntity):
         return {"alarm_label": FRIDGE_ALARM_CODES.get(self._code, self._code)}
 
 
-class HisenseWasherBinarySensor(HisenseEntity, BinarySensorEntity):
-    entity_description: BinarySensorEntityDescription
-
-    def __init__(self, coordinator, description):
-        super().__init__(coordinator, description.key, description.key, description.icon)
-        self.entity_description = description
-
-    @property
-    def is_on(self):
-        return self.status.get(self.entity_description.key)
-
-
-class HisenseDryerBinarySensor(HisenseEntity, BinarySensorEntity):
+class HisenseFlagSensor(HisenseEntity, BinarySensorEntity):
     entity_description: BinarySensorEntityDescription
 
     def __init__(self, coordinator, description):

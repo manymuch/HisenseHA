@@ -3,20 +3,20 @@
     "step": {
       "user": {
         "title": "HiSense Smart Device",
-        "description": "Login with App username and password",
+        "description": "Choose China for AIHome or Europe for HiSmart Life. ConnectLife accounts use a different service.",
         "data": {
-          "username": "App login username, could be the phone number",
-          "password": "App login password, if not available set it in the app first",
+          "username": "AIHome phone number or HiSmart Life email",
+          "password": "App password",
           "region": "Cloud region"
         }
       },
       "home": {
         "title": "HiSense Smart Device",
-        "description": "Select your home"
+        "description": "Select a home. {unsupported}"
       },
       "device": {
         "title": "HiSense Smart Device",
-        "description": "Select your device(s)"
+        "description": "Select one or more devices. {unsupported}"
       },
       "reauth_confirm": {
         "title": "Sign in to Hisense AIHome again",
@@ -109,6 +109,21 @@
       },
       "fridge_quiet_mode": {
         "name": "Smart noise reduction"
+      },
+      "hood_power": {
+        "name": "Power"
+      },
+      "fresh_air": {
+        "name": "Fresh air"
+      },
+      "fresh_air_auto": {
+        "name": "Automatic fresh air"
+      },
+      "up_down_wind": {
+        "name": "Vertical swing"
+      },
+      "hood_light": {
+        "name": "Light"
       }
     },
     "button": {
@@ -150,6 +165,25 @@
           "母婴": "Baby care",
           "冰鲜": "Chilled",
           "零度": "Zero degree"
+        }
+      },
+      "fresh_air_speed": {
+        "name": "Fresh air speed",
+        "state": {
+          "auto": "Auto",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "hood_speed": {
+        "name": "Fan speed",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "boost": "Boost"
         }
       }
     },
@@ -287,6 +321,66 @@
       },
       "fridge_data_updated": {
         "name": "Last data update"
+      },
+      "indoor_humidity": {
+        "name": "Indoor humidity"
+      },
+      "real_time_power": {
+        "name": "Power consumption"
+      },
+      "compressor_frequency": {
+        "name": "Compressor frequency"
+      },
+      "fresh_air_speed": {
+        "name": "Fresh air speed",
+        "state": {
+          "0": "Auto",
+          "1": "Low",
+          "2": "Medium",
+          "3": "High"
+        }
+      },
+      "hood_speed": {
+        "name": "Fan speed",
+        "state": {
+          "0": "Off",
+          "1": "Low",
+          "2": "Medium",
+          "3": "High",
+          "4": "Boost"
+        }
+      },
+      "hvac_mode": {
+        "name": "Operating mode"
+      },
+      "water_temperature": {
+        "name": "Water temperature"
+      },
+      "water_target": {
+        "name": "Target water temperature"
+      },
+      "indoor_temperature": {
+        "name": "Indoor temperature"
+      },
+      "desired_temperature": {
+        "name": "Target temperature"
+      },
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "dryer_phase": {
+        "name": "Drying phase",
+        "state": {
+          "standby": "Standby",
+          "reservation_wait": "Reservation wait",
+          "complete": "Complete",
+          "drying": "Drying",
+          "air_dry": "Air dry",
+          "fresh_care": "Fresh care"
+        }
+      },
+      "fresh_air_mode": {
+        "name": "Fresh air mode code"
       }
     },
     "binary_sensor": {
@@ -367,6 +461,55 @@
       },
       "fridge_cleaner": {
         "name": "Odor removal"
+      },
+      "power_on": {
+        "name": "Power"
+      },
+      "fresh_air": {
+        "name": "Fresh air"
+      },
+      "fresh_air_auto": {
+        "name": "Automatic fresh air"
+      },
+      "up_down_wind": {
+        "name": "Vertical swing"
+      },
+      "hood_light": {
+        "name": "Light"
+      }
+    },
+    "remote": {
+      "tv_remote": {
+        "name": "Remote"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Device updates",
+        "description": "Force refresh always works on demand. Longer intervals reduce cloud requests. Experimental controls use model-specific commands that may fail on your appliance.",
+        "data": {
+          "ac_interval": "ACs, heat pumps and room controllers",
+          "laundry_interval": "Washers and dryers",
+          "storage_interval": "Refrigerators and water heaters",
+          "other_interval": "TVs and range hoods",
+          "eu_interval": "European air conditioners",
+          "experimental_controls": "Enable experimental controls for ventilation, swing, TVs, hoods and heat pumps"
+        }
+      }
+    }
+  },
+  "selector": {
+    "poll_interval": {
+      "options": {
+        "0": "Manual only",
+        "30": "30 seconds",
+        "60": "1 minute",
+        "120": "2 minutes",
+        "300": "5 minutes",
+        "600": "10 minutes",
+        "900": "15 minutes"
       }
     }
   }

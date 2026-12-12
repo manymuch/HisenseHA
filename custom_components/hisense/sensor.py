@@ -6,11 +6,20 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfTemperature, UnitOfTime
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfEnergy,
+    UnitOfFrequency,
+    UnitOfPower,
+    UnitOfTemperature,
+    UnitOfTime,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, ROOM_CONTROLLER_TYPE
-from .entity import HisenseEntity
+from .entity import HisenseEntity, add_when_reported
+from .profiles import AC, HEAT_PUMP, HOOD
 
 AC_ENERGY_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
@@ -88,6 +97,11 @@ WASHER_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
 )
 
 DRYER_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="phase_label",
+        translation_key="dryer_phase",
+        icon="mdi:progress-clock",
+    ),
     SensorEntityDescription(
         key="machine_state",
         translation_key="dryer_run_state",
@@ -191,9 +205,60 @@ FRIDGE_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
 )
 
 
+def _measurement(key, device_class, unit):
+    return SensorEntityDescription(
+        key=key,
+        translation_key=key,
+        device_class=device_class,
+        native_unit_of_measurement=unit,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+
+_AC_MEASUREMENTS = (
+    _measurement("real_time_power", SensorDeviceClass.POWER, UnitOfPower.WATT),
+    _measurement("compressor_frequency", SensorDeviceClass.FREQUENCY, UnitOfFrequency.HERTZ),
+    _measurement("indoor_humidity", SensorDeviceClass.HUMIDITY, PERCENTAGE),
+)
+_OPTIONAL_SENSORS = {
+    AC: _AC_MEASUREMENTS,
+    HEAT_PUMP: _AC_MEASUREMENTS
+    + tuple(
+        _measurement(key, SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS)
+        for key in (
+            "indoor_temperature",
+            "desired_temperature",
+            "water_temperature",
+            "water_target",
+            "outdoor_temperature",
+        )
+    ),
+}
+_READ_ONLY_SENSORS = {
+    AC: ("fresh_air_speed", "fresh_air_mode"),
+    HOOD: ("hood_speed",),
+    HEAT_PUMP: ("hvac_mode",),
+}
+
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     coordinators = hass.data[DOMAIN][config_entry.entry_id]
-    ac_coordinators = [c for c in coordinators.values() if c.device_type == "空调"]
+    for c in coordinators.values():
+        descriptions = list(_OPTIONAL_SENSORS.get(c.device_type, ()))
+        descriptions.extend(
+            SensorEntityDescription(key=key, translation_key=key)
+            for key in _READ_ONLY_SENSORS.get(c.device_type, ())
+        )
+        add_when_reported(
+            c,
+            config_entry,
+            async_add_entities,
+            {
+                desc.key: lambda coordinator=c, d=desc: HisenseValueSensor(coordinator, d)
+                for desc in descriptions
+            },
+        )
+    ac_coordinators = [c for c in coordinators.values() if c.device_type == AC]
 
     sensors = [
         HisenseACEnergySensor(coordinator, desc)
@@ -207,9 +272,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         if coordinator.device_type == ROOM_CONTROLLER_TYPE
     )
 
-    fridge_coordinators = [
-        c for c in coordinators.values() if c.device_type == "冰箱"
-    ]
+    fridge_coordinators = [c for c in coordinators.values() if c.device_type == "冰箱"]
     async_add_entities(
         HisenseFridgeSensor(coordinator, description)
         for coordinator in fridge_coordinators
@@ -217,27 +280,22 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     )
 
     washer_coordinators = [
-        coordinator
-        for coordinator in coordinators.values()
-        if coordinator.device_type == "洗衣机"
+        coordinator for coordinator in coordinators.values() if coordinator.device_type == "洗衣机"
     ]
     async_add_entities(
-        HisenseWasherSensor(coordinator, description)
+        HisenseValueSensor(coordinator, description)
         for coordinator in washer_coordinators
         for description in WASHER_SENSOR_DESCRIPTIONS
     )
     async_add_entities(
-        HisenseWasherProtocolSensor(coordinator)
-        for coordinator in washer_coordinators
+        HisenseWasherProtocolSensor(coordinator) for coordinator in washer_coordinators
     )
 
     dryer_coordinators = [
-        coordinator
-        for coordinator in coordinators.values()
-        if coordinator.device_type == "干衣机"
+        coordinator for coordinator in coordinators.values() if coordinator.device_type == "干衣机"
     ]
     async_add_entities(
-        HisenseDryerSensor(coordinator, description)
+        HisenseValueSensor(coordinator, description)
         for coordinator in dryer_coordinators
         for description in DRYER_SENSOR_DESCRIPTIONS
     )
@@ -263,9 +321,7 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
     entity_description: SensorEntityDescription
 
     def __init__(self, coordinator, description: SensorEntityDescription):
-        super().__init__(
-            coordinator, description.key, description.key, description.icon
-        )
+        super().__init__(coordinator, description.key, description.key, description.icon)
         self.entity_description = description
         # EntityDescription 上的分类/默认启用开关需要显式落到实体属性上。
         if description.entity_category is not None:
@@ -286,10 +342,16 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
         key = self.entity_description.key
         if key == "work_mode":
             # Needs at least one mode bit to say anything meaningful.
-            return any(self.status.get(key) is not None for key in (
-                "smart_mode", "quick_cooling_mode", "daily_mode",
-                "super_frozen_mode", "holiday_mode",
-            ))
+            return any(
+                self.status.get(key) is not None
+                for key in (
+                    "smart_mode",
+                    "quick_cooling_mode",
+                    "daily_mode",
+                    "super_frozen_mode",
+                    "holiday_mode",
+                )
+            )
         if key in (
             "compressor_frequency",
             "display_refrigerator_temperature",
@@ -337,35 +399,16 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
             last_read = self.coordinator.last_success_time
             return {
                 "report_time": self.status.get("report_time"),
-                "last_read_time": (
-                    last_read.isoformat() if last_read is not None else None
-                ),
+                "last_read_time": (last_read.isoformat() if last_read is not None else None),
             }
         return None
 
 
-class HisenseDryerSensor(HisenseEntity, SensorEntity):
+class HisenseValueSensor(HisenseEntity, SensorEntity):
     entity_description: SensorEntityDescription
 
     def __init__(self, coordinator, description: SensorEntityDescription):
         super().__init__(coordinator, description.key, description.key, description.icon)
-        self.entity_description = description
-
-    @property
-    def native_value(self):
-        return self.status.get(self.entity_description.key)
-
-
-class HisenseWasherSensor(HisenseEntity, SensorEntity):
-    entity_description: SensorEntityDescription
-
-    def __init__(self, coordinator, description: SensorEntityDescription):
-        super().__init__(
-            coordinator,
-            description.key,
-            description.key,
-            description.icon,
-        )
         self.entity_description = description
 
     @property
