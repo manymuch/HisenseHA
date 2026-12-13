@@ -42,6 +42,8 @@ Click the button above, or manually:
 4. For AIHome, choose the **home** that contains your device.
 5. Select one or more **devices**, then finish the wizard.
 
+Missing a device or seeing only a refresh button? See [Request device support](#request-device-support).
+
 ## China · AIHome
 
 | Appliance | Available features |
@@ -50,10 +52,11 @@ Click the button above, or manually:
 | Refrigerator | Temperatures, modes, drawer settings, door alarms and supported Hisense or Ronshen features. |
 | Storage water heater | Power, mode, water temperature and setpoint on compatible models. |
 | Washer and dryer | Read-only cycle state, phase, remaining time and completion events. |
-| Room controller | Read-only room temperature and app nickname for `hitachiRoomTemperatureController`. |
+| Room controller | Displays the app nickname and current room temperature (read-only). |
 | TV | Media player with reported power, volume and source. The E3S Pro+ only supports a power-off command. |
 | Range hood | Reported power, light and fan speed, including discovery for CXW-180-E5S. |
-| Heat pump | Discovery for the HSXC-FD01 controller and temperature, mode and power readings where reported. |
+| Heat pump | Detects HSXC-FD01 controllers. Available readings vary by model and can include temperatures, operating mode and power status. |
+| Unrecognized devices | Add by app nickname for read-only access to available readings such as connectivity, power, temperature and humidity. |
 
 ### Testing additional controls
 
@@ -64,7 +67,7 @@ Open **Settings → Devices & services → Hisense Smart Devices → Configure**
 - **Heat pump** adds climate controls only when AIHome reports power, heating or cooling mode and a setpoint. Check the temperature limits against the appliance manual. Changes to the minimum and maximum sliders persist across reloads.
 - **TV** adds power controls, volume steps, mute when reported and a remote on models other than E3S Pro+. Use `remote.send_command` with `up`, `down`, `left`, `right`, `ok`, `back`, `home`, `menu`, `settings`, `live`, `mute`, `volume_up` or `volume_down`.
 
-A matching model allows discovery. Available entities depend on the data AIHome returns. The new TV, hood and heat-pump profiles have been checked with simulated responses and still need field testing.
+The new TV, hood and heat-pump profiles have been checked with simulated responses and still need field testing.
 
 ### Laundry automations
 
@@ -77,10 +80,7 @@ European HiSmart Life Android app. This uses Ayla's European user and device
 services rather than the Chinese AIHome API. The default **China (HisenseHA)**
 choice and existing entries without a region keep their original behavior.
 
-European support currently requires the exact **Smart-1-110** split-unit profile.
-This profile was confirmed on a Hisense TQ35XE0CG. Other profiles, portable units,
-refrigerators, washers and dryers are not enabled through the European backend.
-The European flow selects devices directly, without the AIHome home-selection step.
+In Europe, only selected split air conditioners are supported, including the Hisense TQ35XE0CG. Select your device directly after signing in. Read-only setup for unrecognized devices is available only with AIHome in China.
 
 The European climate entity provides power, cool/heat/dry/fan-only/auto modes,
 16–32 °C setpoints in whole degrees, room temperature and seven fan settings
@@ -109,12 +109,19 @@ Use **Configure** to change the polling interval for each appliance group in an 
 | --- | --- |
 | AIHome AC, heat pump and room controller | Manual |
 | AIHome TV and range hood | Manual |
+| Unrecognized AIHome devices | Manual |
 | Washer and dryer | 5 minutes |
 | Refrigerator and water heater | 1 minute |
 | European AC | 5 minutes |
 
 The integration also reads state at startup and after commands. **Force refresh** requests an immediate cloud update, even after a failed read. For changes made with another app or remote, choose periodic updates or press this button. The cloud can lag behind the appliance.
 
-## Reporting a missing device
+## Request device support
 
-If setup finds no supported devices, include the category and product codes shown in the form. For a configured entry, use **Download diagnostics** in the entry menu. The report includes detected fields, selected readings and unsupported product codes seen at setup. Review it before sharing. Keep passwords, tokens, device IDs, config-entry storage and raw network logs private.
+Starting with v1.8.1, you can add unrecognized devices through AIHome in China. They refresh manually by default and stay read-only with experimental controls enabled.
+
+1. **Device missing from setup?** Check that it appears in the AIHome app and that you selected the same home. If it is still missing, note the setup step and message. You can submit a report without diagnostics.
+2. **Only a refresh button or missing readings?** While the appliance is running normally, open its device page in Home Assistant and press **Force refresh**. Compare the readings with the app and note what each shows.
+3. **Optional diagnostics.** Go to **Settings → Devices & services → Hisense Smart Devices**. Open **⋮ → Download diagnostics** on the relevant entry. Review files and screenshots and remove account details, passwords, tokens, device IDs, serial numbers and household information. Keep raw logs and network captures private.
+
+[Request device support](https://github.com/manymuch/HisenseHA/issues/new?template=device-support-en.yml) with the model, versions, observed behavior and features you need.

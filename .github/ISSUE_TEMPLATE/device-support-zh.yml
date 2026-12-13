@@ -1,0 +1,59 @@
+name: 未适配设备反馈（中文）
+description: 反馈找不到的设备、缺少的读数或希望增加的功能。
+title: '[设备适配] '
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        请先搜索已有 Issue，标题中写明设备型号和需求。海信爱家用户可使用 **v1.8.1 或更高版本**尝试只读添加。
+        - **找不到设备**：确认 App 和集成选择了同一个家庭，记下出错步骤和提示。没有诊断文件也可以提交。
+        - **已经添加**：在设备正常运行时点 **刷新状态**，对照 App 记录读数。无需开启实验性控制。
+  - type: input
+    id: model
+    attributes:
+      label: 设备类型和型号
+      placeholder: 例如，空气源热泵，线控器 HSXC-FD01（请勿填写序列号）
+    validations:
+      required: true
+  - type: input
+    id: app_region
+    attributes:
+      label: 使用的 App 和账号地区
+      placeholder: 例如，海信爱家，中国大陆
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: HisenseHA 和 Home Assistant 版本
+      placeholder: HisenseHA 1.8.1 / Home Assistant 2026.12.1
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 目前遇到的情况
+      options:
+        - 设备列表里找不到
+        - 列表里能看到，但添加失败
+        - 添加后只有刷新按钮
+        - 缺少读数或显示错误
+        - 希望增加控制功能
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: 实际表现和希望支持的功能
+      description: 请写明 App 中能看到什么、添加或刷新后 HA 显示什么，以及最希望增加的读数或操作。
+      placeholder: 例如，爱家显示水温 38°C，HA 刷新后只有电源状态。希望能看到当前水温。
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 脱敏诊断文件或截图（可选）
+      description: 在设置 → 设备与服务 → Hisense Smart Devices → 对应配置项 ⋮ → 下载诊断信息。此处公开可见，请先移除账号、密码、令牌、设备编号、序列号及家庭信息。请勿上传原始日志或抓包。
+    validations:
+      required: false

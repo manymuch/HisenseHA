@@ -9,7 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .aihome import AIHomeAccount
 from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, ROOM_CONTROLLER_TYPE
 from .coordinator import HisenseDataUpdateCoordinator
-from .profiles import AC, CLIMATE_TYPES
+from .profiles import AC, CLIMATE_TYPES, HEAT_PUMP, UNKNOWN
 from .pyhisenseapi import DEVICE_CLIENTS, HiSenseLogin, HiSenseRoomController
 
 _LOGGER = logging.getLogger(__name__)
@@ -133,6 +133,8 @@ def _friendly_name(info, device_type):
     kind = info.get("device_type_name")
     if device_type == ROOM_CONTROLLER_TYPE:
         return name or ROOM_CONTROLLER_TYPE
+    if device_type in (HEAT_PUMP, UNKNOWN):
+        return info.get("label") or name or kind or device_type
     if kind and name and name != kind:
         return f"{kind}_{name}"
     return kind or name or info["device_id"]

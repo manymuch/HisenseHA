@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, ROOM_CONTROLLER_TYPE
 from .entity import HisenseEntity, add_when_reported
-from .profiles import AC, HEAT_PUMP, HOOD
+from .profiles import AC, HEAT_PUMP, HOOD, UNKNOWN
 
 AC_ENERGY_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
@@ -220,18 +220,21 @@ _AC_MEASUREMENTS = (
     _measurement("compressor_frequency", SensorDeviceClass.FREQUENCY, UnitOfFrequency.HERTZ),
     _measurement("indoor_humidity", SensorDeviceClass.HUMIDITY, PERCENTAGE),
 )
+_CLIMATE_MEASUREMENTS = _AC_MEASUREMENTS + tuple(
+    _measurement(key, SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS)
+    for key in (
+        "indoor_temperature",
+        "desired_temperature",
+        "water_temperature",
+        "water_target",
+        "outdoor_temperature",
+    )
+)
 _OPTIONAL_SENSORS = {
     AC: _AC_MEASUREMENTS,
-    HEAT_PUMP: _AC_MEASUREMENTS
-    + tuple(
-        _measurement(key, SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS)
-        for key in (
-            "indoor_temperature",
-            "desired_temperature",
-            "water_temperature",
-            "water_target",
-            "outdoor_temperature",
-        )
+    HEAT_PUMP: _CLIMATE_MEASUREMENTS,
+    UNKNOWN: _CLIMATE_MEASUREMENTS + (
+        _measurement("current_temperature", SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS),
     ),
 }
 _READ_ONLY_SENSORS = {

@@ -1,0 +1,59 @@
+name: Device support request (English)
+description: Report a missing device, missing readings or a feature you need.
+title: '[Device support] '
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        Search existing issues first. Include the model and request in the title. AIHome users can try read-only setup with **v1.8.1 or later**.
+        - **Missing device** — Check that setup and the app refer to the same home. Note the step and message. Diagnostics are optional.
+        - **Already added** — Press **Force refresh** during normal operation and compare readings with the app. Leave experimental controls off.
+  - type: input
+    id: model
+    attributes:
+      label: Appliance type and model
+      placeholder: 'Example: heat pump with HSXC-FD01 controller. Omit serial numbers.'
+    validations:
+      required: true
+  - type: input
+    id: app_region
+    attributes:
+      label: App and account region
+      placeholder: 'Example: HiSmart Life, Romania'
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: HisenseHA and Home Assistant versions
+      placeholder: HisenseHA 1.8.1 / Home Assistant 2026.12.1
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What happens?
+      options:
+        - Device missing from the list
+        - Listed but setup fails
+        - Only a refresh button appears
+        - Missing or incorrect readings
+        - Requesting controls
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: Observed behavior and requested features
+      description: What does the app show? What happens during setup or after refreshing in HA? Which readings or actions do you need?
+      placeholder: 'Example: The app shows 38°C water temperature. HA only shows power after refreshing. I need the water temperature.'
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics or screenshots (optional)
+      description: Settings → Devices & services → Hisense Smart Devices → entry ⋮ → Download diagnostics. This issue is public. Remove account details, passwords, tokens, device IDs, serial numbers and household information. Do not attach raw logs or network captures.
+    validations:
+      required: false

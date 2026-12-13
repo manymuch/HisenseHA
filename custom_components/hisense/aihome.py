@@ -14,7 +14,7 @@ from aiohttp import ClientError
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .const import ROOM_CONTROLLER_MODEL, ROOM_CONTROLLER_TYPE
-from .profiles import device_profile
+from .profiles import HEAT_PUMP, UNKNOWN, device_profile
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -119,18 +119,20 @@ class HiSenseLogin:
         for device in (body.get("payload") or {}).get("devices") or []:
             if not isinstance(device, dict):
                 continue
-            device_id = str(device.get("deviceId") or "")
-            product = device.get("product") or {}
-            if not isinstance(product, dict):
+            raw_id = device.get("deviceId")
+            if type(raw_id) not in (str, int) or not str(raw_id).strip():
                 continue
+            device_id = str(raw_id).strip()
+            product = device.get("product")
+            if not isinstance(product, dict):
+                product = {}
+                device = {**device, "product": product}
             device_type, model = device_profile(device)
             category = device.get("categoryCode")
             product_code = product.get("code") or device.get("productCode")
             if device_type is None:
                 self.unsupported.append({"category": category, "product": product_code})
-                continue
-            if not device_id:
-                continue
+                device_type = UNKNOWN
             partner = device.get("partner")
             if not isinstance(partner, dict):
                 partner = {}
@@ -139,9 +141,11 @@ class HiSenseLogin:
                 device.get("deviceName") or device.get("name") or product.get("name") or ""
             ).strip()
             nickname = None
-            if device_type == ROOM_CONTROLLER_TYPE:
+            if device_type in (ROOM_CONTROLLER_TYPE, UNKNOWN, HEAT_PUMP):
                 nickname = str(device.get("nickname") or "").strip()
                 device_name = nickname or device_name
+                if not device_name and device_type != ROOM_CONTROLLER_TYPE:
+                    device_name = str(device.get("deviceTypeName") or product_code or category or "")
             wifi_id = device.get("wifiId")
             if not wifi_id and device_type == "热水器":
                 wifi_id = device.get("comModuleId")
@@ -178,9 +182,14 @@ class HiSenseLogin:
                 devices[device_id]["nickname"] = nickname
 
         counts = Counter(raw_labels.values())
+        positions = Counter()
         for device_id, label in raw_labels.items():
             if counts[label] > 1:
                 device = devices[device_id]
+                if device["device_type"] in (UNKNOWN, HEAT_PUMP):
+                    positions[label] += 1
+                    device["label"] = f"{label} ({positions[label]})"
+                    continue
                 suffix = (
                     device_id if device["device_type"] == ROOM_CONTROLLER_TYPE else device_id[-6:]
                 )

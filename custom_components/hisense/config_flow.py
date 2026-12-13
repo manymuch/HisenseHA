@@ -15,7 +15,7 @@ from homeassistant.helpers.selector import (
 from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, ROOM_CONTROLLER_TYPE
 from .diagnostics import profile_summary
 from .eu_flow import EuropeanFlow
-from .profiles import AC, EU_POLL, EXPERIMENTAL, HEAT_PUMP, HOOD, POLL_GROUPS, TV
+from .profiles import AC, EU_POLL, EXPERIMENTAL, HEAT_PUMP, HOOD, POLL_GROUPS, TV, UNKNOWN
 from .pyhisenseapi import HiSenseLogin
 
 
@@ -144,6 +144,9 @@ class HisenseConfigFlow(EuropeanFlow, config_entries.ConfigFlow, domain=DOMAIN):
         for device_id, info in self._device_info.items():
             label = info.get("label", device_id)
             device_type = info.get("device_type", "")
+            if device_type == UNKNOWN:
+                language = self.hass.config.language
+                device_type = "未适配设备，只读" if language.startswith("zh") else "Unrecognized, read-only"
             device_id_to_label[device_id] = (
                 label if device_type == ROOM_CONTROLLER_TYPE else f"{label} ({device_type})"
             )
@@ -155,7 +158,6 @@ class HisenseConfigFlow(EuropeanFlow, config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="device",
-            description_placeholders={"unsupported": self._unsupported_summary()},
             data_schema=data_schema,
             errors=errors,
         )

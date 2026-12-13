@@ -16,7 +16,7 @@
       },
       "device": {
         "title": "海信智能设备",
-        "description": "选择要添加的设备（可多选）。{unsupported}"
+        "description": "选择要添加的设备（可多选）。未适配设备只显示可识别的读数，支持手动刷新。"
       },
       "reauth_confirm": {
         "title": "重新登录海信爱家",
@@ -45,7 +45,7 @@
     "error": {
       "cannot_connect": "无法连接到设备",
       "invalid_auth": "登录失败",
-      "no_devices": "没有找到支持的海信设备",
+      "no_devices": "此家庭中未找到设备",
       "no_homes": "此账号下没有找到家庭",
       "wrong_account": "此账号下找不到已配置的设备",
       "unknown": "发生未知错误",
@@ -353,6 +353,9 @@
       "hvac_mode": {
         "name": "运行模式"
       },
+      "current_temperature": {
+        "name": "当前温度"
+      },
       "water_temperature": {
         "name": "水温"
       },
@@ -462,6 +465,9 @@
       "fridge_cleaner": {
         "name": "净味"
       },
+      "online": {
+        "name": "在线状态"
+      },
       "power_on": {
         "name": "电源"
       },
@@ -493,6 +499,7 @@
           "ac_interval": "空调、热泵和室温线控器",
           "laundry_interval": "洗衣机和干衣机",
           "storage_interval": "冰箱和热水器",
+          "generic_interval": "未适配设备（只读）",
           "other_interval": "电视和油烟机",
           "eu_interval": "欧洲空调",
           "experimental_controls": "启用新风、摆风、电视、油烟机和热泵的实验性控制"

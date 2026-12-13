@@ -5,6 +5,7 @@ import re
 from .const import ROOM_CONTROLLER_MODEL, ROOM_CONTROLLER_TYPE
 
 AC = "空调"
+UNKNOWN = "未适配设备"
 HEAT_PUMP = "空气源热泵"
 HOOD = "油烟机"
 TV = "电视"
@@ -75,11 +76,12 @@ def _device_type(device: dict) -> str | None:
 def device_profile(device: dict) -> tuple[str | None, str | None]:
     product = device.get("product") or {}
     category = device.get("categoryCode")
-    if category == "connector.device.type.watersystem.central" and ROOM_CONTROLLER_MODEL in (
-        product.get("code"),
-        device.get("productCode"),
-    ):
-        return ROOM_CONTROLLER_TYPE, None
+    if category == "connector.device.type.watersystem.central":
+        codes = (product.get("code"), device.get("productCode"))
+        if ROOM_CONTROLLER_MODEL in codes:
+            return ROOM_CONTROLLER_TYPE, None
+        if "hitachiWaterTemperatureController" in codes:
+            return HEAT_PUMP, known_model(device)
 
     # Use only product metadata for broad keywords.
     fields = [
@@ -111,6 +113,7 @@ POLL_GROUPS = {
     "热水器": ("storage_interval", 60),
     TV: ("other_interval", 0),
     HOOD: ("other_interval", 0),
+    UNKNOWN: ("generic_interval", 0),
 }
 EU_POLL = ("eu_interval", 300)
 EXPERIMENTAL = "experimental_controls"

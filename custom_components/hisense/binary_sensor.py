@@ -31,7 +31,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN
 from .entity import HisenseEntity, add_when_reported
 from .fridge_const import FRIDGE_ALARM_CODES
-from .profiles import AC, HEAT_PUMP, HOOD
+from .profiles import AC, HEAT_PUMP, HOOD, UNKNOWN
 
 #: Canonical alarm key list (the shared dict's insertion order).
 ALARM_KEYS: tuple[str, ...] = tuple(FRIDGE_ALARM_CODES)
@@ -113,6 +113,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     for c in coordinators.values():
         keys = {
             HEAT_PUMP: ("power_on",),
+            UNKNOWN: ("online", "power_on"),
             AC: ("fresh_air", "fresh_air_auto", "up_down_wind"),
             HOOD: ("power_on", "hood_light"),
         }.get(c.device_type, ())
@@ -122,7 +123,12 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
             async_add_entities,
             {
                 key: lambda coordinator=c, k=key: HisenseFlagSensor(
-                    coordinator, BinarySensorEntityDescription(key=k, translation_key=k)
+                    coordinator,
+                    BinarySensorEntityDescription(
+                        key=k,
+                        translation_key=k,
+                        device_class=BinarySensorDeviceClass.CONNECTIVITY if k == "online" else None,
+                    ),
                 )
                 for key in keys
             },

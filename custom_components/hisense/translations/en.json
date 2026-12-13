@@ -16,7 +16,7 @@
       },
       "device": {
         "title": "HiSense Smart Device",
-        "description": "Select one or more devices. {unsupported}"
+        "description": "Select one or more devices. Read-only devices show available readings and can be refreshed manually."
       },
       "reauth_confirm": {
         "title": "Sign in to Hisense AIHome again",
@@ -45,7 +45,7 @@
     "error": {
       "cannot_connect": "Unable to connect to the device",
       "invalid_auth": "Failed to login",
-      "no_devices": "No supported Hisense devices were found",
+      "no_devices": "No devices found in this home",
       "no_homes": "No homes were found for this account",
       "wrong_account": "This account does not contain the configured devices",
       "unknown": "An unknown error occurred",
@@ -353,6 +353,9 @@
       "hvac_mode": {
         "name": "Operating mode"
       },
+      "current_temperature": {
+        "name": "Current temperature"
+      },
       "water_temperature": {
         "name": "Water temperature"
       },
@@ -462,6 +465,9 @@
       "fridge_cleaner": {
         "name": "Odor removal"
       },
+      "online": {
+        "name": "Connectivity"
+      },
       "power_on": {
         "name": "Power"
       },
@@ -493,6 +499,7 @@
           "ac_interval": "ACs, heat pumps and room controllers",
           "laundry_interval": "Washers and dryers",
           "storage_interval": "Refrigerators and water heaters",
+          "generic_interval": "Unrecognized devices (read-only)",
           "other_interval": "TVs and range hoods",
           "eu_interval": "European air conditioners",
           "experimental_controls": "Enable experimental controls for ventilation, swing, TVs, hoods and heat pumps"

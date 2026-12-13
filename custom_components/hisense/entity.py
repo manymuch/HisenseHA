@@ -8,7 +8,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
 from .const import DOMAIN, ROOM_CONTROLLER_MODEL, ROOM_CONTROLLER_TYPE
-from .profiles import HEAT_PUMP, HOOD, TV
+from .profiles import HEAT_PUMP, HOOD, TV, UNKNOWN
 
 
 def add_when_reported(coordinator, entry, async_add_entities, factories):
@@ -99,7 +99,7 @@ class HisenseEntity(CoordinatorEntity):
         if device_type == ROOM_CONTROLLER_TYPE:
             translation_key = None
             name = device_name or ROOM_CONTROLLER_TYPE
-        elif device_type in (TV, HOOD, HEAT_PUMP):
+        elif device_type in (TV, HOOD, HEAT_PUMP, UNKNOWN):
             translation_key = None
             name = device_name or device_type
         elif device_type == "冰箱":
