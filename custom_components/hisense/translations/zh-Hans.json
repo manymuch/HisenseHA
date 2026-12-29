@@ -157,14 +157,36 @@
           "假日": "假日"
         }
       },
-      "fridge_variation_mode_select": {
-        "name": "设置-变温空间",
+      "fridge_drawer_dry_wet": {
+        "name": "抽屉-干湿精储",
+        "state": {
+          "干货": "干货",
+          "中湿": "中湿",
+          "高湿": "高湿"
+        }
+      },
+      "fridge_drawer_micro_frozen": {
+        "name": "抽屉-生鲜微冻",
+        "state": {
+          "生鲜": "生鲜",
+          "零度": "零度",
+          "冰镇": "冰镇"
+        }
+      },
+      "fridge_drawer_keep_fresh": {
+        "name": "抽屉-变温保鲜",
+        "state": {
+          "冰鲜": "冰鲜",
+          "零度": "零度",
+          "母婴": "母婴"
+        }
+      },
+      "fridge_drawer_variation": {
+        "name": "抽屉-变温空间",
         "state": {
           "原鲜": "原鲜",
           "0℃养鲜": "0℃养鲜",
-          "母婴": "母婴",
-          "冰鲜": "冰鲜",
-          "零度": "零度"
+          "母婴": "母婴"
         }
       },
       "fresh_air_speed": {

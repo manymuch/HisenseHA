@@ -157,14 +157,36 @@
           "假日": "Holiday"
         }
       },
-      "fridge_variation_mode_select": {
-        "name": "Setting - Variation drawer",
+      "fridge_drawer_dry_wet": {
+        "name": "Drawer - Humidity",
+        "state": {
+          "干货": "Dry goods",
+          "中湿": "Medium humidity",
+          "高湿": "High humidity"
+        }
+      },
+      "fridge_drawer_micro_frozen": {
+        "name": "Drawer - Soft freeze",
+        "state": {
+          "生鲜": "Fresh",
+          "零度": "Zero degree",
+          "冰镇": "Chilled"
+        }
+      },
+      "fridge_drawer_keep_fresh": {
+        "name": "Drawer - Freshness",
+        "state": {
+          "冰鲜": "Chilled",
+          "零度": "Zero degree",
+          "母婴": "Baby care"
+        }
+      },
+      "fridge_drawer_variation": {
+        "name": "Drawer - Variable temperature",
         "state": {
           "原鲜": "Original fresh",
           "0℃养鲜": "0°C fresh",
-          "母婴": "Baby care",
-          "冰鲜": "Chilled",
-          "零度": "Zero degree"
+          "母婴": "Baby care"
         }
       },
       "fresh_air_speed": {

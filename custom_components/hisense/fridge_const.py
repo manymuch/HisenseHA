@@ -4,6 +4,8 @@ Command names and limits were verified on BCD-516WD1FPA-EQ51.
 DBDDegerming has no Set prefix; temperature parameter keys use flat camel case.
 """
 
+from .choice_capabilities import ChoiceCapability
+
 COMMAND_PREFIX = "connector.device.command."
 
 SET_REFRIGERATOR_TEMPERATURE = COMMAND_PREFIX + "SetTemperature.Refrigerator"
@@ -103,3 +105,23 @@ FRIDGE_ALARM_CODES: dict[str, str] = {
 }
 
 UNSUPPORTED_ALARM_VALUE = "--"
+
+# Keep state strings stable for automations. Localize presentation in translations/.
+DRAWERS = {
+    "dryWetStoreDrawer": ChoiceCapability(
+        "dry_wet_drawer_select", "fridge_drawer_dry_wet", "mdi:water-percent",
+        COMMAND_PREFIX + "SetDryWetStoreDrawer", {0: "干货", 1: "中湿", 2: "高湿"},
+    ),
+    "freshMicroFrozenDrawer": ChoiceCapability(
+        "fresh_micro_frozen_drawer_select", "fridge_drawer_micro_frozen", "mdi:snowflake",
+        COMMAND_PREFIX + "SetFreshMicroFrozenDrawer", {0: "生鲜", 1: "零度", 2: "冰镇"},
+    ),
+    "variaTempKeepFreshDrawer": ChoiceCapability(
+        "keep_fresh_drawer_select", "fridge_drawer_keep_fresh", "mdi:fridge-outline",
+        COMMAND_PREFIX + "SetVariaTempKeepFreshDrawer", RONSHEN_VARIATION_TEMP_SPACE_VALUES,
+    ),
+    PARAM_VARIATION_TEMP_SPACE_DRAWER: ChoiceCapability(
+        "temp_space_drawer_select", "fridge_drawer_variation", "mdi:thermometer",
+        SET_VARIATION_TEMP_SPACE_DRAWER, VARIATION_TEMP_SPACE_VALUES,
+    ),
+}

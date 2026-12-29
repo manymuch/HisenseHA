@@ -18,6 +18,7 @@ from homeassistant.const import (
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, ROOM_CONTROLLER_TYPE
+from .fridge_const import DRAWERS
 from .entity import HisenseEntity, add_when_reported
 from .profiles import AC, HEAT_PUMP, HOOD, UNKNOWN
 
@@ -280,7 +281,14 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         HisenseFridgeSensor(coordinator, description)
         for coordinator in fridge_coordinators
         for description in FRIDGE_SENSOR_DESCRIPTIONS
+        if description.key != "variation_mode"
     )
+    drawer_desc = next(d for d in FRIDGE_SENSOR_DESCRIPTIONS if d.key == "variation_mode")
+    for coordinator in fridge_coordinators:
+        add_when_reported(
+            coordinator, config_entry, async_add_entities,
+            {"variation_mode": lambda c=coordinator: HisenseFridgeSensor(c, drawer_desc)},
+        )
 
     washer_coordinators = [
         coordinator for coordinator in coordinators.values() if coordinator.device_type == "洗衣机"
@@ -343,6 +351,8 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
         if not super().available:
             return False
         key = self.entity_description.key
+        if key == "variation_mode":
+            return self.coordinator.last_update_success and self.status.get(key) is not None
         if key == "work_mode":
             # Needs at least one mode bit to say anything meaningful.
             return any(
@@ -397,7 +407,10 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
     def extra_state_attributes(self):
         key = self.entity_description.key
         if key == "variation_mode":
-            return {"variation_mode_id": self.status.get("variation_mode_id")}
+            attrs = {field: self.status[field] for field in DRAWERS if field in self.status}
+            if "variation_mode_id" in self.status:
+                attrs["variation_mode_id"] = self.status["variation_mode_id"]
+            return attrs
         if key == "data_updated":
             last_read = self.coordinator.last_success_time
             return {
