@@ -236,6 +236,14 @@ class HiSenseFridge(_HiSenseDevice):
                 updates["variation_mode"] = DRAWERS[field].options[code]
                 updates["variation_mode_id"] = code
                 break
+        else:
+            # Preserve the read-only summary used by earlier dual-drawer installs.
+            # A partial report must not turn it into an unrelated single setting.
+            pair = ("dryWetStoreDrawer", "freshMicroFrozenDrawer")
+            if all(field in readings for field in pair):
+                updates["variation_mode"] = " · ".join(
+                    DRAWERS[field].options[readings[field]] for field in pair
+                )
 
         # 告警：detail 的 states 直接给出每个告警位。
         #   "0"  = 正常      → alarm_states[key] = False

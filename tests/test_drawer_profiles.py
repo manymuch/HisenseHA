@@ -196,6 +196,20 @@ class DrawerRegressionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(await client.set_drawer(SPACE, 2))
                 client._send_aihome_action.assert_not_called()
 
+    async def test_dual_drawer_summary_is_read_only_and_yields_to_legacy(self):
+        client = await self.setup_fridge()
+        self.report(onlineStatus=1, **{DRY: 0, FRESH: 1})
+        summary, = [e for e in self.sensors if e.entity_description.key == "variation_mode"]
+        self.assertEqual(summary.native_value, "干货 · 零度")
+        self.assertNotIn("variation_mode_id", self.coord.data)
+        self.assertFalse(await client.set_variation_mode("母婴"))
+        self.report(onlineStatus=1, **{DRY: 0})
+        self.assertFalse(summary.available)
+        self.report(onlineStatus=1, **{DRY: 0, FRESH: 2, SPACE: 0})
+        self.assertEqual(summary.native_value, "原鲜")
+        self.assertEqual(self.coord.data["variation_mode_id"], 0)
+        client._send_aihome_action.assert_not_called()
+
     async def test_unload_stops_late_discovery(self):
         await self.setup_fridge(experimental=True)
         self.report(onlineStatus=1, **{DRY: 0})
