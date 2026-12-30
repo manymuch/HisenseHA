@@ -62,6 +62,7 @@ Missing a device or seeing only a refresh button? See [Request device support](#
 
 Open **Settings → Devices & services → Hisense Smart Devices → Configure** and enable **experimental controls** for that entry. Leave this off for normal use. Commands can vary by model and need physical confirmation. Check one setting at a time in the app and on the appliance before building automations.
 
+- **Refrigerator** shows humidity and soft-freeze drawer readings when reported. Enable experimental controls to change these two settings. Existing variable-temperature drawer controls remain available by default.
 - **AC** adds fresh air, automatic ventilation, speed and vertical swing when the matching fields are available.
 - **Range hood** adds power, light and fan speed where reported.
 - **Heat pump** adds climate controls only when AIHome reports power, heating or cooling mode and a setpoint. Check the temperature limits against the appliance manual. Changes to the minimum and maximum sliders persist across reloads.

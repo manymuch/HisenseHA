@@ -157,14 +157,36 @@
           "假日": "假日"
         }
       },
-      "fridge_variation_mode_select": {
-        "name": "设置-变温空间",
+      "fridge_drawer_dry_wet": {
+        "name": "抽屉-干湿精储",
+        "state": {
+          "干货": "干货",
+          "中湿": "中湿",
+          "高湿": "高湿"
+        }
+      },
+      "fridge_drawer_micro_frozen": {
+        "name": "抽屉-生鲜微冻",
+        "state": {
+          "生鲜": "生鲜",
+          "零度": "零度",
+          "冰镇": "冰镇"
+        }
+      },
+      "fridge_drawer_keep_fresh": {
+        "name": "抽屉-变温保鲜",
+        "state": {
+          "冰鲜": "冰鲜",
+          "零度": "零度",
+          "母婴": "母婴"
+        }
+      },
+      "fridge_drawer_variation": {
+        "name": "抽屉-变温空间",
         "state": {
           "原鲜": "原鲜",
           "0℃养鲜": "0℃养鲜",
-          "母婴": "母婴",
-          "冰鲜": "冰鲜",
-          "零度": "零度"
+          "母婴": "母婴"
         }
       },
       "fresh_air_speed": {
@@ -196,6 +218,22 @@
       },
       "fridge_freezer_temperature": {
         "name": "温度-冷冻室实际"
+      },
+      "fridge_drawer_dry_wet": {
+        "name": "抽屉-干湿精储",
+        "state": {
+          "干货": "干货",
+          "中湿": "中湿",
+          "高湿": "高湿"
+        }
+      },
+      "fridge_drawer_micro_frozen": {
+        "name": "抽屉-生鲜微冻",
+        "state": {
+          "生鲜": "生鲜",
+          "零度": "零度",
+          "冰镇": "冰镇"
+        }
       },
       "fridge_variation_mode": {
         "name": "模式-变温空间"
@@ -502,7 +540,7 @@
           "generic_interval": "未适配设备（只读）",
           "other_interval": "电视和油烟机",
           "eu_interval": "欧洲空调",
-          "experimental_controls": "启用新风、摆风、电视、油烟机和热泵的实验性控制"
+          "experimental_controls": "启用冰箱抽屉、新风、摆风、电视、油烟机和热泵的实验性控制"
         }
       }
     }

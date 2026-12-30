@@ -1,9 +1,8 @@
 """Refrigerator profiles and controls."""
 
-import logging
-
-from ..aihome import _as_bool, _as_number, _HiSenseDevice
+from ..aihome import _as_bool, _as_flag, _as_number, _HiSenseDevice
 from ..fridge_const import (
+    DRAWERS,
     DBD_DEGERMING,
     FREEZE_SET_TEMP_MAX,
     FREEZE_SET_TEMP_MIN,
@@ -16,18 +15,14 @@ from ..fridge_const import (
     PARAM_VARIATION_TEMP_SPACE_DRAWER,
     REFRIGERATOR_SET_TEMP_MAX,
     REFRIGERATOR_SET_TEMP_MIN,
-    RONSHEN_VARIATION_TEMP_SPACE_VALUES,
     SET_FREEZE_TEMPERATURE,
     SET_REFRIGERATOR_TEMPERATURE,
-    SET_VARIATION_TEMP_SPACE_DRAWER,
     UNSUPPORTED_ALARM_VALUE,
     VARIATION_TEMP_SPACE_VALUES,
     WORK_MODE_COMMANDS,
     WORK_MODE_LABELS,
     WORK_MODE_STATUS_KEYS,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 _FRIDGE_MODE_ALIASES = {
     "smart": "SMART",
@@ -97,13 +92,30 @@ def _normalize_variation_mode(mode_id):
     return _FRIDGE_VARIATION_MODE_ALIASES.get(key.lower())
 
 
+def _drawer_readings(states):
+    """Only accept known integer codes from this report, including zero."""
+    readings = {}
+    for field, spec in DRAWERS.items():
+        raw = states.get(field)
+        if type(raw) is int:
+            code = raw
+        elif type(raw) is float and raw.is_integer():
+            code = int(raw)
+        elif isinstance(raw, str) and raw.strip() in {str(k) for k in spec.options}:
+            code = int(raw)
+        else:
+            continue
+        if code in spec.options:
+            readings[field] = code
+    return readings
+
+
 class HiSenseFridge(_HiSenseDevice):
     """Hisense AIHome refrigerator: named-state reads and control commands.
 
     State is read from the AIHome ``detail`` response ``states`` mapping by key
-    (never by parsing the legacy comma-separated status array). Control uses the
-    command/parameter names confirmed by a real mini-program capture; see
-    :mod:`custom_components.hisense.fridge_const`.
+    (never by parsing the legacy comma-separated status array). For drawer
+    commands and experimental flags see :mod:`custom_components.hisense.fridge_const`.
     """
 
     #: 状态键 → 内部状态字段（温度：设定 / 实际 / 显示 三种前缀严格区分）
@@ -117,6 +129,7 @@ class HiSenseFridge(_HiSenseDevice):
     )
 
     def _parse_detail(self, result):
+        self.status["drawers_online"] = False
         if not self._success(result):
             return None
         payload = result["payload"]
@@ -158,17 +171,12 @@ class HiSenseFridge(_HiSenseDevice):
         # 「全部告警正常」「这些功能都不支持」两个错误结论，后者还会在重启后
         # 把对应实体永久删掉。所以离线时只认 onlineStatus，其余字段保持上一次
         # 在线时的值（实体侧统一置为 unavailable，不会把旧值当成现状展示）。
-        online = flag("onlineStatus")
+        online = _as_flag(states.get("onlineStatus"))
+        self.status["drawers_online"] = online is True
         if online is False:
             self.status["online"] = False
             return {"online"}
 
-        # Remember the drawer protocol only after a usable online report.
-        if number("variaTempKeepFreshDrawer") is not None:
-            self._ronshen_drawer = True
-        variation = number("variaTempKeepFreshDrawer")
-        if variation is None:
-            variation = number("variationTempSpaceDrawer")
         # 除菌：layout 第 18-21 栏把三个键列为同一功能的备选上报名，实测只有
         # dBDDegerming 跟随 DBDDegerming 命令变化（1=运行中 / 0=停止），
         # cleanerSwitch 开后不跟关，degermingSwitch 恒 0。所以实体只绑前者，
@@ -191,7 +199,7 @@ class HiSenseFridge(_HiSenseDevice):
             "display_freezer_temperature": number("displayTemperature.freeze"),
             # 开关 / 在线
             "power_on": flag("refrigeratorOn"),
-            "online": flag("onlineStatus"),
+            "online": online,
             # 压缩机频率（Hz）：0 = 停机，是"到底有没有在制冷"的直接证据
             "compressor_frequency": number("compressorFrequency"),
             # 模式：用布尔位（跨机型稳定）。workMode 总编码本机是 0/3/--，
@@ -204,17 +212,38 @@ class HiSenseFridge(_HiSenseDevice):
             "ai_control_temp_mode": flag("workMode.AIControlTemp"),
             "quiet_mode": flag("quietModeSwitch"),
             "quick_cooling_mode": flag("workMode.QuickCooling"),
-            # 变温空间
-            "variation_mode_id": variation,
-            "variation_mode": (
-                self.variation_options.get(variation) if variation is not None else None
-            ),
             # 净化 / 除菌
             "degerming_bits": degerming_bits,
             "degerming_active": degerming_active,
             "degerming_switch": degerming_bits["degermingSwitch"],
             "cleaner_switch": degerming_bits["cleanerSwitch"],
         }
+
+        # Process each report independently. Registration is sticky, but a
+        # missing/invalid field must never leave a cached value writable.
+        self.status.pop("variation_mode", None)
+        self.status.pop("variation_mode_id", None)
+        readings = _drawer_readings(states)
+        for field in DRAWERS:
+            self.status.pop(field, None)
+        updates.update(readings)
+
+        # Keep the original variation sensor and its protocol priority.
+        # The new drawers each expose their own read-only sensor.
+        for field in ("variaTempKeepFreshDrawer", PARAM_VARIATION_TEMP_SPACE_DRAWER):
+            if field in readings:
+                code = readings[field]
+                updates["variation_mode"] = DRAWERS[field].options[code]
+                updates["variation_mode_id"] = code
+                break
+        else:
+            # Preserve the read-only summary used by earlier dual-drawer installs.
+            # A partial report must not turn it into an unrelated single setting.
+            pair = ("dryWetStoreDrawer", "freshMicroFrozenDrawer")
+            if all(field in readings for field in pair):
+                updates["variation_mode"] = " · ".join(
+                    DRAWERS[field].options[readings[field]] for field in pair
+                )
 
         # 告警：detail 的 states 直接给出每个告警位。
         #   "0"  = 正常      → alarm_states[key] = False
@@ -298,12 +327,22 @@ class HiSenseFridge(_HiSenseDevice):
         """Enable or disable one preset working mode (legacy entry point)."""
         return await self.set_fridge_mode(mode_id, enable=enable)
 
-    @property
-    def variation_options(self):
-        """Use the labels belonging to the reported drawer protocol."""
-        if getattr(self, "_ronshen_drawer", False):
-            return RONSHEN_VARIATION_TEMP_SPACE_VALUES
-        return VARIATION_TEMP_SPACE_VALUES
+    async def set_drawer(self, field: str, code: int, *, experimental: bool = False) -> bool:
+        """Target exactly one currently reported field. No optimistic state."""
+        spec = DRAWERS.get(field)
+        if (
+            spec is None
+            or (spec.experimental and experimental is not True)
+            or type(code) is not int
+            or code not in spec.options
+            or self.status.get("online") is not True
+            or self.status.get("drawers_online") is not True
+            or self.status.get(field) not in spec.options
+        ):
+            return False
+        if self.status[field] == code:
+            return True
+        return await self._send_aihome_action(spec.command, {field: {"value": code}})
 
     @property
     def supported_work_modes(self):
@@ -394,29 +433,14 @@ class HiSenseFridge(_HiSenseDevice):
         return ok
 
     async def set_variation_mode(self, mode_id: int | str | None):
-        """Set the variable-temperature drawer mode.
-
-        Accepts the numeric AIHome value (0 = 原鲜, 1 = 0℃养鲜, 2 = 母婴), the
-        Chinese label, or the legacy English aliases (``ORIGINAL_FRESH`` etc.).
-        """
-        value = _normalize_variation_mode(mode_id)
-        if value is None:
-            _LOGGER.warning("Hisense fridge: unknown variation mode %r", mode_id)
+        """Legacy callers must not accidentally control an ambiguous drawer."""
+        keys = [field for field in DRAWERS if field in self.status]
+        if len(keys) != 1 or keys[0] not in (
+            "variaTempKeepFreshDrawer", PARAM_VARIATION_TEMP_SPACE_DRAWER
+        ):
             return False
-        command = SET_VARIATION_TEMP_SPACE_DRAWER
-        param = PARAM_VARIATION_TEMP_SPACE_DRAWER
-        if getattr(self, "_ronshen_drawer", False):
-            command = "connector.device.command.SetVariaTempKeepFreshDrawer"
-            param = "variaTempKeepFreshDrawer"
-        ok = await self._send_aihome_action(command, {param: {"value": value}})
-        if ok:
-            self._set_pending_status(
-                {
-                    "variation_mode_id": value,
-                    "variation_mode": self.variation_options.get(value),
-                }
-            )
-        return ok
+        code = _normalize_variation_mode(mode_id)
+        return code is not None and await self.set_drawer(keys[0], code)
 
     @staticmethod
     def _clamp(value, lower, upper):
