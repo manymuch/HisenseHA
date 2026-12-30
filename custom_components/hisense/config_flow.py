@@ -286,7 +286,7 @@ class HisenseOptionsFlow(config_entries.OptionsFlow):
                     )
                 )
             )
-        if not eu and types.intersection((AC, TV, HEAT_PUMP, HOOD)):
+        if not eu and types.intersection((AC, TV, HEAT_PUMP, HOOD, "冰箱")):
             fields[vol.Required(EXPERIMENTAL, default=entry.options.get(EXPERIMENTAL, False))] = (
                 bool
             )
