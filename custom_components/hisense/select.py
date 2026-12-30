@@ -1,6 +1,7 @@
 """Refrigerator selects with options derived from reported model capabilities."""
 
 import asyncio
+from collections.abc import Mapping
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.exceptions import HomeAssistantError
@@ -64,6 +65,29 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         _register_drawers(hass, config_entry, coordinator, async_add_entities)
 
 
+def _legacy_drawer(old):
+    """Resolve the old unique ID without relying on device report order."""
+    if old is None:
+        return None
+    for field, spec in DRAWERS.items():
+        if old.translation_key == spec.translation_key:
+            return field
+    if old.translation_key not in (None, "fridge_variation_mode_select"):
+        return None
+
+    # A shared label such as 母婴 cannot identify a protocol on its own.
+    if not isinstance(old.capabilities, Mapping):
+        return None
+    options = old.capabilities.get("options")
+    if not isinstance(options, (list, tuple)) or not all(isinstance(x, str) for x in options):
+        return None
+    matches = [
+        field for field, spec in DRAWERS.items()
+        if len(options) == len(spec.options) and set(options) == set(spec.options.values())
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _register_drawers(hass, entry, coordinator, add):
     """Keep discovery, the command lock and the old ID local to one appliance."""
     lock = asyncio.Lock()
@@ -71,34 +95,24 @@ def _register_drawers(hass, entry, coordinator, add):
     old_suffix = "variation_mode_select"
     device_key = slugify(coordinator.client.device_id)
     entity_id = registry.async_get_entity_id("select", DOMAIN, f"{old_suffix}_{device_key}")
-    old = registry.async_get(entity_id) if entity_id else None
-    # The original upstream entity combined two protocols. The earlier dual-
-    # drawer build used the same ID for micro-freezing without a translation key.
-    candidates = set()
-    if old is not None:
-        if old.translation_key == "fridge_variation_mode_select":
-            candidates = {"variaTempKeepFreshDrawer", "variationTempSpaceDrawer"}
-        elif old.translation_key is None:
-            candidates = {"freshMicroFrozenDrawer"}
-        else:
-            candidates = {
-                key for key, spec in DRAWERS.items()
-                if spec.translation_key == old.translation_key
-            }
+    legacy = _legacy_drawer(registry.async_get(entity_id)) if entity_id else None
 
     def create(field):
         spec = DRAWERS[field]
         suffix = spec.suffix
-        if field in candidates:
+        if field == legacy:
             existing = registry.async_get_entity_id("select", DOMAIN, f"{suffix}_{device_key}")
             if not existing:
                 suffix = old_suffix
-                candidates.clear()
         return DrawerSelect(coordinator, field, lock, suffix)
 
     add_when_reported(
         coordinator, entry, add,
-        {key: lambda field=key: create(field) for key in DRAWERS},
+        {
+            key: lambda field=key: create(field)
+            for key, spec in DRAWERS.items()
+            if not spec.experimental or coordinator.experimental
+        },
     )
 
 
@@ -141,7 +155,9 @@ class DrawerSelect(HisenseEntity, SelectEntity):
                 raise HomeAssistantError("未获取到有效的抽屉状态，未发送指令")
             if self.current_option == option:
                 return
-            accepted = await self.client.set_drawer(self._field, code)
+            accepted = await self.client.set_drawer(
+                self._field, code, experimental=self.coordinator.experimental
+            )
             if not accepted:
                 raise HomeAssistantError(f"海信爱家未接受{self.name}设置，请在 App 中核对")
             # Send only once. Read back without changing other modes or local state.

@@ -18,8 +18,8 @@ from homeassistant.const import (
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, ROOM_CONTROLLER_TYPE
-from .fridge_const import DRAWERS
 from .entity import HisenseEntity, add_when_reported
+from .fridge_const import DRAWERS
 from .profiles import AC, HEAT_PUMP, HOOD, UNKNOWN
 
 AC_ENERGY_SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
@@ -283,11 +283,25 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
         for description in FRIDGE_SENSOR_DESCRIPTIONS
         if description.key != "variation_mode"
     )
-    drawer_desc = next(d for d in FRIDGE_SENSOR_DESCRIPTIONS if d.key == "variation_mode")
+    drawer_sensors = [d for d in FRIDGE_SENSOR_DESCRIPTIONS if d.key == "variation_mode"]
+    drawer_sensors.extend(
+        SensorEntityDescription(
+            key=field,
+            translation_key=spec.translation_key,
+            icon=spec.icon,
+            device_class=SensorDeviceClass.ENUM,
+            options=list(spec.options.values()),
+        )
+        for field, spec in DRAWERS.items()
+        if spec.experimental
+    )
     for coordinator in fridge_coordinators:
         add_when_reported(
             coordinator, config_entry, async_add_entities,
-            {"variation_mode": lambda c=coordinator: HisenseFridgeSensor(c, drawer_desc)},
+            {
+                desc.key: lambda c=coordinator, d=desc: HisenseFridgeSensor(c, d)
+                for desc in drawer_sensors
+            },
         )
 
     washer_coordinators = [
@@ -351,7 +365,7 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
         if not super().available:
             return False
         key = self.entity_description.key
-        if key == "variation_mode":
+        if key == "variation_mode" or key in DRAWERS:
             return self.coordinator.last_update_success and self.status.get(key) is not None
         if key == "work_mode":
             # Needs at least one mode bit to say anything meaningful.
@@ -377,6 +391,8 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
     @property
     def native_value(self):
         key = self.entity_description.key
+        if key in DRAWERS:
+            return DRAWERS[key].options.get(self.status.get(key))
         if key == "work_mode":
             return self._work_mode_label()
         if key == "data_updated":
@@ -407,10 +423,9 @@ class HisenseFridgeSensor(HisenseEntity, SensorEntity):
     def extra_state_attributes(self):
         key = self.entity_description.key
         if key == "variation_mode":
-            attrs = {field: self.status[field] for field in DRAWERS if field in self.status}
-            if "variation_mode_id" in self.status:
-                attrs["variation_mode_id"] = self.status["variation_mode_id"]
-            return attrs
+            return {"variation_mode_id": self.status.get("variation_mode_id")}
+        if key in DRAWERS:
+            return {"drawer_field": key, "drawer_code": self.status.get(key)}
         if key == "data_updated":
             last_read = self.coordinator.last_success_time
             return {

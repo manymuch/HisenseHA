@@ -1,10 +1,10 @@
 """AIHome refrigerator commands, control limits, mode values, and alarm keys.
 
-Command names and limits were verified on BCD-516WD1FPA-EQ51.
+The two experimental drawer commands still need hardware verification.
 DBDDegerming has no Set prefix; temperature parameter keys use flat camel case.
 """
 
-from .choice_capabilities import ChoiceCapability
+from dataclasses import dataclass
 
 COMMAND_PREFIX = "connector.device.command."
 
@@ -106,21 +106,36 @@ FRIDGE_ALARM_CODES: dict[str, str] = {
 
 UNSUPPORTED_ALARM_VALUE = "--"
 
+
+@dataclass(frozen=True)
+class Drawer:
+    """One AIHome drawer field and its command."""
+
+    suffix: str
+    translation_key: str
+    icon: str
+    command: str
+    options: dict[int, str]
+    experimental: bool = False
+
+
 # Keep state strings stable for automations. Localize presentation in translations/.
 DRAWERS = {
-    "dryWetStoreDrawer": ChoiceCapability(
+    "dryWetStoreDrawer": Drawer(
         "dry_wet_drawer_select", "fridge_drawer_dry_wet", "mdi:water-percent",
         COMMAND_PREFIX + "SetDryWetStoreDrawer", {0: "干货", 1: "中湿", 2: "高湿"},
+        experimental=True,
     ),
-    "freshMicroFrozenDrawer": ChoiceCapability(
+    "freshMicroFrozenDrawer": Drawer(
         "fresh_micro_frozen_drawer_select", "fridge_drawer_micro_frozen", "mdi:snowflake",
         COMMAND_PREFIX + "SetFreshMicroFrozenDrawer", {0: "生鲜", 1: "零度", 2: "冰镇"},
+        experimental=True,
     ),
-    "variaTempKeepFreshDrawer": ChoiceCapability(
+    "variaTempKeepFreshDrawer": Drawer(
         "keep_fresh_drawer_select", "fridge_drawer_keep_fresh", "mdi:fridge-outline",
         COMMAND_PREFIX + "SetVariaTempKeepFreshDrawer", RONSHEN_VARIATION_TEMP_SPACE_VALUES,
     ),
-    PARAM_VARIATION_TEMP_SPACE_DRAWER: ChoiceCapability(
+    PARAM_VARIATION_TEMP_SPACE_DRAWER: Drawer(
         "temp_space_drawer_select", "fridge_drawer_variation", "mdi:thermometer",
         SET_VARIATION_TEMP_SPACE_DRAWER, VARIATION_TEMP_SPACE_VALUES,
     ),

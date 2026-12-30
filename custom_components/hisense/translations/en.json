@@ -219,6 +219,22 @@
       "fridge_freezer_temperature": {
         "name": "Temperature - Freezer (actual)"
       },
+      "fridge_drawer_dry_wet": {
+        "name": "Drawer - Humidity",
+        "state": {
+          "干货": "Dry goods",
+          "中湿": "Medium humidity",
+          "高湿": "High humidity"
+        }
+      },
+      "fridge_drawer_micro_frozen": {
+        "name": "Drawer - Soft freeze",
+        "state": {
+          "生鲜": "Fresh",
+          "零度": "Zero degree",
+          "冰镇": "Chilled"
+        }
+      },
       "fridge_variation_mode": {
         "name": "Mode - Variation drawer"
       },
@@ -524,7 +540,7 @@
           "generic_interval": "Unrecognized devices (read-only)",
           "other_interval": "TVs and range hoods",
           "eu_interval": "European air conditioners",
-          "experimental_controls": "Enable experimental controls for ventilation, swing, TVs, hoods and heat pumps"
+          "experimental_controls": "Enable experimental controls for fridge drawers, ventilation, swing, TVs, hoods and heat pumps"
         }
       }
     }

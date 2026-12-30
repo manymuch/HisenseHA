@@ -1,7 +1,6 @@
 """Refrigerator profiles and controls."""
 
-from ..aihome import _as_bool, _as_number, _HiSenseDevice
-from ..choice_capabilities import reported_choices
+from ..aihome import _as_bool, _as_flag, _as_number, _HiSenseDevice
 from ..fridge_const import (
     DRAWERS,
     DBD_DEGERMING,
@@ -93,13 +92,30 @@ def _normalize_variation_mode(mode_id):
     return _FRIDGE_VARIATION_MODE_ALIASES.get(key.lower())
 
 
+def _drawer_readings(states):
+    """Only accept known integer codes from this report, including zero."""
+    readings = {}
+    for field, spec in DRAWERS.items():
+        raw = states.get(field)
+        if type(raw) is int:
+            code = raw
+        elif type(raw) is float and raw.is_integer():
+            code = int(raw)
+        elif isinstance(raw, str) and raw.strip() in {str(k) for k in spec.options}:
+            code = int(raw)
+        else:
+            continue
+        if code in spec.options:
+            readings[field] = code
+    return readings
+
+
 class HiSenseFridge(_HiSenseDevice):
     """Hisense AIHome refrigerator: named-state reads and control commands.
 
     State is read from the AIHome ``detail`` response ``states`` mapping by key
-    (never by parsing the legacy comma-separated status array). Control uses the
-    command/parameter names confirmed by a real mini-program capture; see
-    :mod:`custom_components.hisense.fridge_const`.
+    (never by parsing the legacy comma-separated status array). For drawer
+    commands and experimental flags see :mod:`custom_components.hisense.fridge_const`.
     """
 
     #: 状态键 → 内部状态字段（温度：设定 / 实际 / 显示 三种前缀严格区分）
@@ -113,6 +129,7 @@ class HiSenseFridge(_HiSenseDevice):
     )
 
     def _parse_detail(self, result):
+        self.status["drawers_online"] = False
         if not self._success(result):
             return None
         payload = result["payload"]
@@ -154,7 +171,8 @@ class HiSenseFridge(_HiSenseDevice):
         # 「全部告警正常」「这些功能都不支持」两个错误结论，后者还会在重启后
         # 把对应实体永久删掉。所以离线时只认 onlineStatus，其余字段保持上一次
         # 在线时的值（实体侧统一置为 unavailable，不会把旧值当成现状展示）。
-        online = flag("onlineStatus")
+        online = _as_flag(states.get("onlineStatus"))
+        self.status["drawers_online"] = online is True
         if online is False:
             self.status["online"] = False
             return {"online"}
@@ -181,7 +199,7 @@ class HiSenseFridge(_HiSenseDevice):
             "display_freezer_temperature": number("displayTemperature.freeze"),
             # 开关 / 在线
             "power_on": flag("refrigeratorOn"),
-            "online": flag("onlineStatus"),
+            "online": online,
             # 压缩机频率（Hz）：0 = 停机，是"到底有没有在制冷"的直接证据
             "compressor_frequency": number("compressorFrequency"),
             # 模式：用布尔位（跨机型稳定）。workMode 总编码本机是 0/3/--，
@@ -205,21 +223,19 @@ class HiSenseFridge(_HiSenseDevice):
         # missing/invalid field must never leave a cached value writable.
         self.status.pop("variation_mode", None)
         self.status.pop("variation_mode_id", None)
-        readings = reported_choices(states, DRAWERS)
+        readings = _drawer_readings(states)
         for field in DRAWERS:
             self.status.pop(field, None)
         updates.update(readings)
-        if len(readings) == 1:
-            field, code = next(iter(readings.items()))
-            updates["variation_mode"] = DRAWERS[field].options[code]
-            updates["variation_mode_id"] = code
-        elif readings:
-            updates["variation_mode"] = " · ".join(
-                DRAWERS[field].options[code] for field, code in readings.items()
-            )
-        # The cloud can omit connectivity on a partial report. Such a report
-        # may describe capabilities, but is insufficient to authorize a write.
-        updates["drawers_online"] = online is True
+
+        # Keep the original variation sensor and its protocol priority.
+        # The new drawers each expose their own read-only sensor.
+        for field in ("variaTempKeepFreshDrawer", PARAM_VARIATION_TEMP_SPACE_DRAWER):
+            if field in readings:
+                code = readings[field]
+                updates["variation_mode"] = DRAWERS[field].options[code]
+                updates["variation_mode_id"] = code
+                break
 
         # 告警：detail 的 states 直接给出每个告警位。
         #   "0"  = 正常      → alarm_states[key] = False
@@ -303,15 +319,16 @@ class HiSenseFridge(_HiSenseDevice):
         """Enable or disable one preset working mode (legacy entry point)."""
         return await self.set_fridge_mode(mode_id, enable=enable)
 
-    async def set_drawer(self, field: str, code: int) -> bool:
+    async def set_drawer(self, field: str, code: int, *, experimental: bool = False) -> bool:
         """Target exactly one currently reported field. No optimistic state."""
         spec = DRAWERS.get(field)
         if (
             spec is None
+            or (spec.experimental and experimental is not True)
             or type(code) is not int
             or code not in spec.options
             or self.status.get("online") is not True
-            or not self.status.get("drawers_online")
+            or self.status.get("drawers_online") is not True
             or self.status.get(field) not in spec.options
         ):
             return False
